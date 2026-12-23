@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#100e34" />
+    <title>Santa Claw</title>
+    <link rel="icon" href="./gift.svg" />
+  </head>
+  <body>
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <canvas id="snow" aria-hidden="true"></canvas>
+    <header>
+      <div id="score"><img src="./gift.svg" alt="" />Prizes <b id="count">00</b></div>
+      <nav>
+        <button id="sound" aria-label="Mute sound" aria-pressed="true">
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M1 7h4V5h2V3h3v14H7v-2H5v-2H1z" />
+            <path id="on" d="M12 6h2v2h1v4h-1v2h-2zM15 3h2v2h2v10h-2v2h-2v-3h2V6h-2z" />
+            <path id="off" d="M12 7h2v2h2V7h2v2h-2v2h2v2h-2v-2h-2v2h-2v-2h2V9h-2z" />
+          </svg>
+        </button>
+        <button id="help" aria-label="How to play">?</button>
+      </nav>
+    </header>
+    <main aria-label="Santa Claw">
+      <canvas id="inside" width="336" height="264"></canvas>
+      <canvas id="led" width="336" height="264"></canvas>
+      <canvas id="game" width="336" height="264"></canvas>
+      <canvas id="guide-ring" width="336" height="264"></canvas>
+      <canvas id="frame" width="384" height="414"></canvas>
+      <canvas id="stick" width="384" height="414"></canvas>
+      <div id="result" role="status" hidden></div>
+      <button id="play" aria-label="Hold to move back">
+        <span class="readout"
+          ><span id="arrow">↑</span
+          ><span><small id="verb">HOLD TO MOVE</small><strong id="direction">BACK</strong></span></span
+        >
+        <span id="touch" aria-hidden="true"></span>
+      </button>
+    </main>
+    <dialog aria-labelledby="guide">
+      <h1 id="guide">How to play</h1>
+      <p>Use the red joystick or hold the space bar.</p>
+      <ol>
+        <li><b>Hold to move back.</b> Release when the yellow ring reaches your row.</li>
+        <li><b>Hold again to move right.</b> Release over a prize to drop the claw.</li>
+      </ol>
+      <p>Line up the center for a stronger grip. Every prize that lands in the chute scores a point.</p>
+      <button id="close">Got it!</button>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

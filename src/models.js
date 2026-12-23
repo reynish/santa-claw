@@ -1,0 +1,254 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { toon } from './materials.js'
+
+const snow = 0xfff9ec,
+  ink = 0x231734,
+  gold = 0xffbf25,
+  red = 0xf42e46
+const steel = 0xabc5e2,
+  chrome = 0xe2f7ff,
+  slate = 0x465077
+const sides = [-1, 1]
+const paint = toon(0xffffff).clone()
+paint.vertexColors = true
+
+// Bake a toy's little parts into one mesh, including their colors.
+class Parts {
+  pieces = []
+
+  add(shape, color, x, y, z, rx = 0, ry = 0, rz = 0) {
+    const geometry = shape.index ? shape.toNonIndexed() : shape
+    geometry.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z)
+    const rgb = new THREE.Color(color)
+    const colors = new Float32Array(geometry.attributes.position.count * 3)
+    for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i)
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    this.pieces.push(geometry)
+  }
+
+  oval(color, x, y, z, w, h, d, tilt = 0) {
+    const oval = new THREE.SphereGeometry(0.5, 12, 8).scale(w, h, d)
+    this.add(oval, color, x, y, z, 0, 0, tilt)
+  }
+
+  box(color, x, y, z, w, h, d, tilt = 0) {
+    this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z, 0, 0, tilt)
+  }
+
+  drum(color, y, height, bottom, top = bottom) {
+    this.add(new THREE.CylinderGeometry(top, bottom, height, 16), color, 0, y, 0)
+  }
+
+  geometry() {
+    return mergeGeometries(this.pieces)
+  }
+}
+
+function plate(points, thickness) {
+  const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)))
+  return new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false }).translate(
+    0,
+    0,
+    -thickness / 2,
+  )
+}
+
+const wrapping = [
+  [red, gold],
+  [0x18c999, snow],
+  [0xaa72fc, gold],
+  [0x24c9fb, red],
+  [gold, red],
+  [0xff62ab, snow],
+  [0x1fb77b, red],
+]
+
+function gift(p, variant) {
+  const [paper, ribbon] = wrapping[variant]
+  p.box(paper, 0, -0.085, 0, 0.86, 0.57, 0.86)
+  p.box(new THREE.Color(paper).multiplyScalar(0.45), 0, 0.174, 0, 0.866, 0.056, 0.866)
+  p.box(paper, 0, 0.285, 0, 0.92, 0.17, 0.92)
+  for (const [y, h, width] of [
+    [-0.085, 0.58, 0.87],
+    [0.285, 0.18, 0.93],
+  ]) {
+    p.box(ribbon, 0, y, 0, 0.16, h, width)
+    p.box(ribbon, 0, y, 0, width, h + 0.004, 0.16)
+  }
+  for (const side of sides) {
+    const loop = new THREE.TorusGeometry(0.122, 0.045, 6, 10).scale(1.12, 0.67, 1.65)
+    p.add(loop, ribbon, side * 0.16, 0.468, 0, 0, 0, side * 0.43)
+  }
+  p.oval(ribbon, 0, 0.46, 0, 0.18, 0.18, 0.2)
+}
+
+function ball(p, variant) {
+  p.add(new THREE.SphereGeometry(0.46, 20, 12), wrapping[variant][0], 0, 0, 0)
+  p.drum(gold, 0.478, 0.11, 0.124, 0.1)
+  p.add(new THREE.TorusGeometry(0.085, 0.024, 5, 10), gold, 0, 0.59, 0)
+  for (const side of sides) p.drum(gold, side * 0.126, 0.037, 0.455)
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5
+    const diamond = new THREE.BoxGeometry(0.11, 0.11, 0.04).rotateZ(Math.PI / 4)
+    p.add(diamond, snow, 0.443 * Math.sin(a), 0, 0.443 * Math.cos(a), 0, a)
+  }
+  p.oval(snow, -0.21, 0.265, 0.31, 0.1, 0.16, 0.05, -0.6)
+}
+
+function eyes(p, y, z) {
+  for (const side of sides) {
+    p.oval(ink, side * 0.144, y, z, 0.09, 0.112, 0.063)
+    p.oval(snow, side * 0.144 - 0.012, y + 0.023, z + 0.027, 0.034, 0.037, 0.022)
+  }
+}
+
+function bear(p, variant) {
+  const [fur, scarf] = [
+    [0xe89044, red],
+    [0xff95ac, 0x8b44de],
+    [0xb46741, 0x14d7ab],
+    [0xffbd66, 0x09a890],
+    [0xfde6c2, red],
+  ][variant % 5]
+  const cream = 0xffecc1
+  p.oval(fur, 0, -0.257, 0, 0.61, 0.53, 0.54)
+  p.oval(cream, 0, -0.245, 0.18, 0.41, 0.39, 0.21)
+  for (const s of sides) {
+    p.oval(fur, s * 0.274, 0.39, -0.02, 0.275, 0.28, 0.22)
+    p.oval(0xff9282, s * 0.274, 0.397, 0.048, 0.166, 0.17, 0.115)
+    p.oval(fur, s * 0.322, -0.218, 0.055, 0.23, 0.37, 0.245, s * 0.57)
+    p.oval(fur, s * 0.19, -0.398, 0.16, 0.27, 0.274, 0.32)
+    p.oval(cream, s * 0.19, -0.39, 0.279, 0.173, 0.17, 0.115)
+  }
+  p.oval(scarf, 0, -0.103, 0, 0.65, 0.17, 0.6)
+  p.box(scarf, 0.145, -0.185, 0.261, 0.117, 0.245, 0.085, 0.26)
+  p.oval(fur, 0, 0.177, 0, 0.791, 0.606, 0.675)
+  eyes(p, 0.202, 0.311)
+  p.oval(cream, 0, 0.119, 0.316, 0.312, 0.207, 0.152)
+  p.oval(ink, 0, 0.161, 0.389, 0.125, 0.079, 0.063)
+}
+
+function penguin(p, variant) {
+  const coat = 0x263465,
+    beak = 0xff9a23
+  const hat = [red, 0x13c190, 0xff4488][variant % 3]
+  p.oval(coat, 0, -0.076, 0, 0.791, 0.893, 0.727)
+  p.oval(snow, 0, -0.179, 0.165, 0.6, 0.61, 0.463)
+  for (const s of sides) {
+    p.oval(coat, s * 0.37, -0.166, 0.024, 0.166, 0.408, 0.244, s * 0.422)
+    p.oval(beak, s * 0.166, -0.46, 0.142, 0.285, 0.15, 0.37)
+    p.oval(snow, s * 0.116, 0.066, 0.241, 0.39, 0.398, 0.268)
+    p.oval(0xff8191, s * 0.213, 0.02, 0.354, 0.084, 0.043, 0.032)
+  }
+  eyes(p, 0.102, 0.367)
+  p.oval(beak, 0, 0.01, 0.393, 0.178, 0.098, 0.13)
+  p.oval(hat, 0.022, 0.278, 0, 0.661, 0.46, 0.636, -0.14)
+  p.oval(snow, 0.009, 0.246, 0, 0.78, 0.177, 0.75, -0.14)
+  p.oval(snow, 0.128, 0.488, 0, 0.19, 0.19, 0.19)
+}
+
+const builders = { bear, penguin, ball, gift }
+const toys = new Map()
+
+export function makePrize(kind, id, size) {
+  const variant = id % wrapping.length
+  const key = kind + variant
+  if (!toys.has(key)) {
+    const p = new Parts()
+    builders[kind](p, variant)
+    toys.set(key, p.geometry())
+  }
+  const toy = new THREE.Group()
+  toy.add(new THREE.Mesh(toys.get(key), paint))
+  toy.scale.setScalar(size)
+  return toy
+}
+
+function housing() {
+  const p = new Parts()
+  p.drum(slate, 0.045, 0.143, 0.255, 0.32)
+  p.drum(chrome, 0.125, 0.099, 0.341)
+  p.drum(gold, 0.191, 0.054, 0.36)
+  p.drum(red, 0.323, 0.237, 0.363, 0.324)
+  p.drum(red, 0.478, 0.083, 0.324, 0.235)
+  p.drum(gold, 0.53, 0.044, 0.237)
+  p.drum(slate, 0.582, 0.065, 0.149)
+  p.drum(steel, 0.637, 0.047, 0.126)
+  const star = Array.from({ length: 10 }, (_, i) => {
+    const r = i % 2 ? 0.061 : 0.134
+    return [Math.sin((i * Math.PI) / 5) * r, Math.cos((i * Math.PI) / 5) * r]
+  })
+  p.add(plate(star, 0.054), 0xffeb72, 0, 0.341, 0.343, -0.16)
+  for (const side of sides) p.oval(gold, side * 0.233, 0.325, 0.246, 0.079, 0.079, 0.079)
+  return new THREE.Mesh(p.geometry(), paint)
+}
+
+// Local coordinates relative to a hinge. The elbow and fingertip match the
+// endpoints in the physics simulation throughout the whole closing motion.
+function finger() {
+  const p = new Parts()
+  const profile = [
+    [-0.063, -0.071],
+    [0.07, 0.065],
+    [0.545, -0.478],
+    [0.604, -0.622],
+    [0.308, -1.074],
+    [0.15, -1.128],
+    [0.407, -0.594],
+  ]
+  p.add(plate(profile, 0.159), steel, 0, 0, 0)
+  for (const side of sides) {
+    p.box(chrome, 0.258, -0.286, side * 0.082, 0.086, 0.558, 0.014, 0.72)
+    for (const [x, y, r] of [
+      [0, 0, 0.137],
+      [0.5, -0.597, 0.114],
+    ]) {
+      p.add(new THREE.CylinderGeometry(r, r, 0.057, 10), slate, x, y, side * 0.09, Math.PI / 2)
+      p.add(
+        new THREE.CylinderGeometry(r * 0.607, r * 0.607, 0.04, 8),
+        gold,
+        x,
+        y,
+        side * 0.123,
+        Math.PI / 2,
+      )
+    }
+  }
+  p.add(
+    plate(
+      [
+        [0.246, -0.938],
+        [0.336, -1.055],
+        [0.135, -1.154],
+      ],
+      0.187,
+    ),
+    chrome,
+    0,
+    0,
+    0,
+  )
+  return new THREE.Mesh(p.geometry(), paint)
+}
+
+export function makeClaw() {
+  const claw = new THREE.Group()
+  claw.add(housing())
+  const arm = finger()
+  const fingers = []
+  for (let i = 0; i < 3; i++) {
+    const pivot = new THREE.Group()
+    pivot.rotation.y = -Math.PI / 6 + (i * Math.PI * 2) / 3
+    const mesh = arm.clone()
+    mesh.position.x = 0.19
+    pivot.add(mesh)
+    fingers.push(mesh)
+    claw.add(pivot)
+  }
+  claw.userData.setOpen = (fraction) => {
+    for (const mesh of fingers) mesh.rotation.z = fraction * 0.55
+  }
+  claw.userData.setOpen(1)
+  return claw
+}

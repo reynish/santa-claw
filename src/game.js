@@ -1,0 +1,302 @@
+import {
+  Body,
+  Box,
+  ContactMaterial,
+  Material,
+  PointToPointConstraint,
+  Quaternion,
+  Sphere,
+  Vec3,
+  World,
+} from 'cannon-es'
+
+const STEP = 1 / 60
+const HOME_X = -3.95,
+  HOME_Z = 1.95,
+  TOP = 4.65
+const SPEED = 2.6
+const REACH = 0.54 // as a fraction of toy size
+const kinds = ['gift', 'bear', 'ball', 'penguin', 'gift', 'ball']
+const XZ = (body, x, z) => Math.hypot(body.position.x - x, body.position.z - z)
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
+const random = (min, max) => min + Math.random() * (max - min)
+
+// Two rigid segments rotate together about a hinge on the claw head.
+function makeArm(material, angle) {
+  const arm = new Body({ type: Body.KINEMATIC, material })
+  const yaw = new Quaternion().setFromEuler(0, angle, 0)
+  function segment(ax, ay, bx, by) {
+    const length = Math.hypot(bx - ax, by - ay)
+    arm.addShape(
+      new Box(new Vec3(length / 2, 0.055, 0.065)),
+      new Vec3((ax + bx) / 2, (ay + by) / 2, 0),
+      new Quaternion().setFromEuler(0, 0, Math.atan2(by - ay, bx - ax)),
+    )
+  }
+  // Leave clearance around the hub for the plushies' heads.
+  segment(0.25, -0.3, 0.5, -0.6)
+  segment(0.5, -0.6, 0.17, -1.1)
+  const offset = yaw.vmult(new Vec3(0.19, 0, 0))
+  const swing = new Quaternion()
+  return {
+    arm,
+    pose(head, open) {
+      head.position.vadd(offset, arm.position)
+      arm.velocity.copy(head.velocity)
+      yaw.mult(swing.setFromEuler(0, 0, 0.55 * open), arm.quaternion)
+      arm.aabbNeedsUpdate = true
+    },
+  }
+}
+
+export class Game {
+  constructor(onEvent = () => {}) {
+    this.onEvent = onEvent
+    this.nextId = 0
+    this.reset()
+  }
+
+  reset() {
+    const world = (this.world = new World({ gravity: new Vec3(0, -16, 0), allowSleep: true }))
+    world.defaultContactMaterial.friction = 0.5
+    world.defaultContactMaterial.restitution = 0.1
+    this.toy = new Material()
+    const metal = new Material()
+    // Soft contacts prevent motor-driven arms from ejecting pinned toys.
+    world.addContactMaterial(
+      new ContactMaterial(this.toy, metal, {
+        friction: 0.28,
+        contactEquationStiffness: 340,
+        contactEquationRelaxation: 3,
+      }),
+    )
+    const wall = (x, y, z, w, h, d) =>
+      world.addBody(
+        new Body({
+          position: new Vec3(x, y, z),
+          shape: new Box(new Vec3(w / 2, h / 2, d / 2)),
+        }),
+      )
+    // Leave a cutout in the floor, with a low lip on the two inside edges.
+    wall(0, -0.5, -1.05, 10, 1, 3.9)
+    wall(1.05, -0.5, 1.95, 7.9, 1, 2.1)
+    wall(-3.95, 0.325, 0.9, 2.1, 0.65, 0.1)
+    wall(-2.9, 0.325, 1.95, 0.1, 0.65, 2.1)
+    for (const sign of [-1, 1]) {
+      wall(5.25 * sign, 2.5, 0, 0.5, 8, 7)
+      wall(0, 2.5, 3.25 * sign, 10, 8, 0.5)
+    }
+    this.claw = { x: HOME_X, y: TOP, z: HOME_Z, anchorX: HOME_X, anchorZ: HOME_Z, open: 1 }
+    this.head = new Body({ type: Body.KINEMATIC, position: new Vec3(HOME_X, TOP, HOME_Z) })
+    world.addBody(this.head)
+    this.arms = [0, 1, 2].map((i) => makeArm(metal, (i * 2 * Math.PI) / 3 - Math.PI / 6))
+    for (const { arm, pose } of this.arms) {
+      pose(this.head, 1)
+      world.addBody(arm)
+    }
+    this.prizes = []
+    this.slots = []
+    for (let row = 0; row < 4; row++) {
+      const count = row < 2 ? 7 : 6
+      const left = row < 2 ? -4.21 : -2.15
+      for (let col = 0; col < count; col++) {
+        const x = left + ((4.23 - left) * col) / (count - 1)
+        const z = row * 1.44 - 2.16
+        this.slots.push({ x, z })
+        this.spawn(x, 0.75, z, kinds[(col + row * 2) % kinds.length])
+      }
+    }
+    for (let i = 0; i < 32; i++) world.step(STEP)
+    this.remaining = this.vx = this.vz = 0
+    this.grip = this.target = null
+    this.holding = false
+    this.transition('back')
+  }
+
+  spawn(x, y, z, kind) {
+    const size = random(1.14, 1.37)
+    const body = new Body({
+      mass: 1,
+      material: this.toy,
+      position: new Vec3(x, y, z),
+      angularDamping: 0.65,
+      linearDamping: 0.25,
+    })
+    body.quaternion.setFromEuler(0, random(-0.24, 0.24), 0)
+    if (kind === 'ball') body.addShape(new Sphere(0.46 * size))
+    else if (kind === 'gift') body.addShape(new Box(new Vec3(0.46, 0.37, 0.46).scale(size)))
+    else {
+      body.addShape(new Box(new Vec3(0.35, 0.275, 0.31).scale(size)), new Vec3(0, -0.26 * size, 0))
+      body.addShape(new Sphere(0.355 * size), new Vec3(0, 0.18 * size, 0))
+    }
+    this.world.addBody(body)
+    this.prizes.push({ id: this.nextId++, kind, size, body })
+  }
+
+  transition(phase) {
+    this.phase = phase
+    this.elapsed = 0
+  }
+
+  press() {
+    if (this.holding || !['back', 'right'].includes(this.phase)) return
+    this.holding = true
+    this.onEvent('move')
+  }
+
+  release() {
+    if (!this.holding) return
+    this.holding = false
+    this.onEvent('stop')
+    if (this.phase === 'back') this.transition('right')
+    else {
+      this.transition('drop')
+      this.onEvent('drop')
+    }
+  }
+
+  // The motors move the suspension point. The head lags and overshoots it.
+  swing() {
+    const c = this.claw
+    const stiffness = 72 / (6.4 - c.y)
+    this.vx += ((c.anchorX - c.x) * stiffness - this.vx * 7) * STEP
+    this.vz += ((c.anchorZ - c.z) * stiffness - this.vz * 7) * STEP
+    c.x += this.vx * STEP
+    c.z += this.vz * STEP
+    const head = this.head
+    head.velocity.set(
+      (c.x - head.position.x) / STEP,
+      (c.y - head.position.y) / STEP,
+      (c.z - head.position.z) / STEP,
+    )
+    for (const { arm, pose } of this.arms) {
+      // Release contact once spread, so a box corner can't wedge in the hub.
+      arm.collisionResponse = this.phase !== 'result' && !(this.phase === 'open' && c.open > 0.85)
+      pose(head, c.open)
+    }
+  }
+
+  close() {
+    const c = this.claw
+    let closest = Infinity
+    for (const prize of this.prizes) {
+      const distance = XZ(prize.body, c.x, c.z)
+      if (
+        distance < closest &&
+        distance < prize.size * REACH &&
+        Math.abs(c.y - prize.body.position.y - 0.65) < 0.55
+      ) {
+        this.target = prize
+        closest = distance
+      }
+    }
+    if (!this.target) return
+    // Pin a point above the center of mass to allow dangling and tumbling.
+    // A glancing grip exerts less force than the toy's weight and slips.
+    const { body, size } = this.target
+    const pivot = body.vectorToLocalFrame(new Vec3(0, 0.22, 0))
+    const force = clamp(18 + (0.43 * size - closest) * 110, 3, 80)
+    body.wakeUp()
+    this.grip = new PointToPointConstraint(this.head, new Vec3(0, -0.43, 0), body, pivot, force)
+    this.world.addConstraint(this.grip)
+  }
+
+  detach() {
+    this.world.removeConstraint(this.grip)
+    this.target.body.wakeUp()
+    this.grip = null
+  }
+
+  step() {
+    const c = this.claw
+    this.elapsed += STEP
+    switch (this.phase) {
+      case 'back':
+        if (this.holding) c.anchorZ = Math.max(-2.19, c.anchorZ - SPEED * STEP)
+        break
+      case 'right':
+        if (this.holding) c.anchorX = Math.min(4.2, c.anchorX + SPEED * STEP)
+        break
+      case 'drop': {
+        let stop = 1.1
+        for (const { body, size } of this.prizes) {
+          if (XZ(body, c.anchorX, c.anchorZ) < size * REACH)
+            stop = Math.max(stop, body.position.y + 0.65)
+        }
+        c.y = Math.max(stop, c.y - 4.6 * STEP)
+        if (c.y <= stop) {
+          this.transition('grab')
+          this.close()
+          this.onEvent('grab')
+        }
+        break
+      }
+      case 'grab':
+        c.open = Math.max(0, 1 - this.elapsed / 0.4)
+        if (this.elapsed >= 0.5) this.transition('lift')
+        break
+      case 'lift':
+        c.y = Math.min(TOP, c.y + 3.8 * STEP)
+        if (c.y === TOP) this.transition('return')
+        break
+      case 'return': {
+        const dx = HOME_X - c.anchorX,
+          dz = HOME_Z - c.anchorZ
+        const distance = Math.hypot(dx, dz)
+        const travel = Math.min(4.5, distance * 6) * STEP
+        if (distance > 0.01) {
+          c.anchorX += (travel * dx) / distance
+          c.anchorZ += (travel * dz) / distance
+        } else {
+          c.anchorX = HOME_X
+          c.anchorZ = HOME_Z
+          this.transition('open')
+        }
+        break
+      }
+      case 'open':
+        c.open = Math.min(1, this.elapsed / 0.38)
+        if (this.grip && c.open > 0.85) this.detach()
+        if (this.elapsed > 1.5 || (!this.target && c.open === 1)) {
+          this.transition('result')
+          this.onEvent('fail')
+        }
+        break
+      case 'result':
+        c.open = 1
+        if (this.elapsed > 2.3) {
+          this.target = null
+          this.transition('back')
+          this.onEvent('ready')
+        }
+        break
+    }
+    this.swing()
+    this.world.step(STEP)
+    if (this.grip && c.y - this.target.body.position.y > 1.4) {
+      this.detach()
+      this.target = null
+    }
+    for (const prize of this.prizes) {
+      if (prize.body.position.y < -0.25 && prize === this.target && this.phase === 'open') {
+        this.transition('result')
+        this.onEvent('win', prize)
+      }
+      if (prize.body.position.y < -2) {
+        this.world.removeBody(prize.body)
+        this.prizes = this.prizes.filter((p) => p !== prize)
+        const clearance = (slot) => Math.min(...this.prizes.map((p) => XZ(p.body, slot.x, slot.z)))
+        const space = this.slots.reduce((a, b) => (clearance(a) > clearance(b) ? a : b))
+        this.spawn(space.x, 3, space.z, kinds[Math.floor(Math.random() * kinds.length)])
+      }
+    }
+  }
+
+  update(dt) {
+    this.remaining += Math.min(dt, 0.2)
+    while (this.remaining >= STEP) {
+      this.remaining -= STEP
+      this.step()
+    }
+  }
+}
