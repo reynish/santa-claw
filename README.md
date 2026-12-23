@@ -1,1 +1,53 @@
-# santa-claw
+\# Project Brief: Santa Claw
+
+\## Overview
+
+\- **Concept:** Web-based, physics-driven 3D arcade claw machine with a Christmas theme.
+
+\- **Tech Stack:** Three.js + 3D physics engine (e.g., Rapier or cannon-es) + Web Audio API.
+
+\## Art Style (Retro 3D-to-2D Pixel Art)
+
+\- **Camera:** Fixed-angle orthographic camera (angled slightly down to show depth).
+
+\- **Pixelation:** Render natively to a low-res target (e.g., 640×360) and upscale with nearest-neighbor filtering (`image-rendering: pixelated`) for crisp, shimmer-free square pixels.
+
+\- **Shading & Lighting:**
+
+  \- 3-band stepped toon/cel shading (lit, mid-tone, shadow)—no smooth gradients.
+
+  \- Cool purple/blue-tinted shadows instead of gray.
+
+\- **Geometry & Outlines:**
+
+  \- Simple, chunky low-poly 3D models (cabinet, claw, Christmas prizes like gifts, ornaments, plushies) with vibrant flat colors.
+
+  \- Crisp black 1px outlines around all 3D objects.
+
+\## Core Gameplay & Controls (Touch & Mouse)
+
+\- **On-Screen Joystick:**
+
+  1\. **First move (Hold):** Moves claw backward into the machine (Z-axis).
+
+  2\. **Second move (Hold):** Moves claw right across the machine (X-axis).
+
+  3\. **Release (Lift finger/mouse):** Automatically drops the claw, closes prongs, lifts, and returns to the prize chute.
+
+\- **Physics:** Simulated claw cable sway, hinged claw prongs, and rigid-body prizes that can slip or tumble.
+
+\## Cabinet Features & Audio
+
+\- **Background LED Santa:**
+
+  \- Pixel/LED matrix Santa display mounted on the back wall of the machine.
+
+  \- **Success:** Triggers LED animation and text/voice: `"Ho ho ho, Merry Christmas!"`
+
+  \- **Fail:** Triggers LED animation and text/voice: `"You must have been naughty this year"`
+
+\- **Audio:**
+
+  \- Looping chiptune-style Christmas background music (procedural Web Audio synth or 8-bit tracks).
+
+  \- Retro arcade SFX for joystick movement, claw drop, grab, win, and fail.
