@@ -1,3 +1,5 @@
+import { santaReactions, slotSeconds } from './santa.js'
+
 // Jingle Bells. Each bar has eight eighth notes and a backing chord.
 const refrain = [
   ['E.E.E...', 'C'],
@@ -18,15 +20,12 @@ const score = [
 const pitches = { C: 72, D: 74, E: 76, F: 77, G: 79 }
 const eighth = 60 / 132 / 2
 const hz = (note) => 440 * 2 ** ((note - 69) / 12)
-const lines = {
-  win: 'Ho ho ho, Merry Christmas!',
-  fail: 'You must have been naughty this year',
-}
 
 export class AudioEngine {
   constructor() {
     this.enabled = true
     this.step = 0
+    this.reaction = santaReactions()
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause()
       else if (this.context) this.unlock()
@@ -48,6 +47,7 @@ export class AudioEngine {
       this.context = new Context()
       this.music = this.context.createGain()
       this.music.connect(this.context.destination)
+      this.loadVoice()
     }
     if (this.context.state !== 'running') this.context.resume().catch(() => {})
     if (!this.timer) {
@@ -61,7 +61,7 @@ export class AudioEngine {
     clearInterval(this.timer)
     this.timer = null
     this.stopMotor()
-    if (this.voice) window.speechSynthesis.cancel()
+    this.voice?.stop()
     this.context?.suspend().catch(() => {})
   }
 
@@ -134,7 +134,8 @@ export class AudioEngine {
   }
 
   play(event, points) {
-    if (!this.context || !this.enabled || document.hidden) return
+    const clip = event === 'win' || event === 'fail' ? this.reaction(event, points) : null
+    if (!this.context || !this.enabled || document.hidden) return clip?.text
     const now = this.context.currentTime
     if (event !== 'click' && event !== 'tick') this.stopMotor()
     switch (event) {
@@ -146,7 +147,7 @@ export class AudioEngine {
         this.tone(now + 0.18, 60, 0.65, 0.16)
         break
       case 'record':
-        if (this.voice) window.speechSynthesis.cancel()
+        this.voice?.stop()
         for (const [i, note] of [60, 64, 67, 72, 76, 79, 84, 88, 91].entries()) {
           this.tone(now + i * 0.1, note, 0.26, 0.055, 'square')
           this.tone(now + i * 0.1, note - 12, 0.35, 0.13)
@@ -184,29 +185,37 @@ export class AudioEngine {
         const gain = this.music.gain
         gain.cancelScheduledValues(now)
         gain.setTargetAtTime(0.24, now, 0.04)
-        gain.setTargetAtTime(1, now + 2.8, 0.24)
+        gain.setTargetAtTime(1, now + 3.1, 0.24)
         notes.forEach((note, i) => {
           const t = now + i * (win ? 0.093 : 0.16)
           this.tone(t, note, 0.43, 0.069, 'square', win ? note : note - 3)
           this.tone(t, note - 12, 0.54, 0.14)
         })
-        this.speak(lines[event])
-        break
+        this.speak(clip)
+        return clip.text
       }
     }
   }
 
-  speak(text) {
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return
-    const voice = new SpeechSynthesisUtterance(text)
-    voice.lang = 'en-GB'
-    voice.pitch = 0.76
-    voice.rate = 0.93
-    voice.volume = 0.65
-    voice.onend = voice.onerror = () => {
+  async loadVoice() {
+    try {
+      const response = await fetch(new URL('./santa.mp3', import.meta.url))
+      if (response.ok) this.recording = await this.context.decodeAudioData(await response.arrayBuffer())
+    } catch {
+      // Captions and sound effects still work if the recording is unavailable.
+    }
+  }
+
+  speak(clip) {
+    if (!this.recording) return
+    this.voice?.stop()
+    const voice = this.context.createBufferSource()
+    voice.buffer = this.recording
+    voice.connect(this.context.destination)
+    voice.onended = () => {
       if (this.voice === voice) this.voice = null
     }
     this.voice = voice
-    window.speechSynthesis.speak(voice)
+    voice.start(this.context.currentTime + 0.25, clip.offset, slotSeconds)
   }
 }

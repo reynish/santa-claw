@@ -24,6 +24,7 @@ const stage = scene($('game'))
 const celebrate = effects($('effects'))
 const audio = new AudioEngine()
 const book = new Scorebook()
+let captionTimer
 let round = new Round(book),
   points = 0,
   result = '',
@@ -31,19 +32,21 @@ let round = new Round(book),
   shown = DURATION
 const game = new Game((event, prize) => {
   if (event === 'drop') round.drop()
-  audio.play(event, prize?.points)
+  const caption = audio.play(event, prize?.points)
   if (event === 'win' || event === 'fail') {
     result = event
     $('window').classList.toggle('celebrating', event === 'win')
     points = prize?.points ?? 0
     round.resolve(points)
     $('count').textContent = String(round.entry.score).padStart(2, '0')
-    $('result').textContent =
-      event === 'win' ? 'Ho ho ho, Merry Christmas!' : 'You must have been naughty this year'
+    $('result').textContent = caption
+    clearTimeout(captionTimer)
+    captionTimer = setTimeout(() => { $('result').hidden = true }, 3100)
     $('result').hidden = false
   } else if (event === 'ready') {
     result = ''
     $('window').classList.remove('celebrating')
+  } else if (event === 'move') {
     $('result').hidden = true
   }
 })

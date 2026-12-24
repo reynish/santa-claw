@@ -12,7 +12,7 @@ The cabinet fills the browser window. Santa turns toward the claw on the LED bac
 
 ## Run locally
 
-Use Node.js 22.12 or later and a WebGL 2 browser. Run `npm ci` and `npm run dev`. Audio starts with player input. Santa uses the browser's speech synthesis when available.
+Use Node.js 22.12 or later and a WebGL 2 browser. Run `npm ci` and `npm run dev`. Audio starts with player input. Santa's 12 reactions were generated with Sound's Christmas Eve Santa voice. Web Audio plays them from a bundled MP3. Captions also work when muted.
 
 `npm test` checks gameplay, the clock, score history and restocking. `npm run measure` simulates 100 aimed drops with timing errors to check difficulty. `npm run build` outputs the static game in `dist/`. GitHub Actions tests and publishes pushes to `main`.
 
@@ -60,9 +60,9 @@ The original project brief follows.
 
   - Pixel/LED matrix Santa display mounted on the back wall of the machine.
 
-  - **Success:** Triggers LED animation and text/voice: `"Ho ho ho, Merry Christmas!"`
+  - **Success:** Santa celebrates with one of four lines, or one of two special lines for a five-point win.
 
-  - **Fail:** Triggers LED animation and text/voice: `"You must have been naughty this year"`
+  - **Fail:** Santa responds with one of six playful lines.
 
 - **Audio:**
 
