@@ -1,4 +1,4 @@
-import { FLOOR, TOP } from './game.js'
+import { FILL_HEIGHT, FLOOR, TOP } from './game.js'
 import * as T from 'three'
 import { display } from './display.js'
 import { toon } from './materials.js'
@@ -250,6 +250,10 @@ export function scene(canvas) {
       const highlighted = p === point?.prize || (p === game.target && game.grip)
       model.layers.set(highlighted ? clawLayer : 0)
       model.position.copy(p.body.position)
+      // Enter through the top of the glass even on tall phone screens.
+      if (game.phase === 'fill') {
+        model.position.y += extension * T.MathUtils.smoothstep(model.position.y, 3.32, FILL_HEIGHT)
+      }
       // The held toy follows the extra cable travel, then falls into the chute.
       if (p === game.target) {
         const released = !game.grip
@@ -272,7 +276,7 @@ export function scene(canvas) {
     cable.scale.y = dir.length()
     cable.quaternion.setFromUnitVectors(up, dir.normalize())
     aim(point, headY)
-    const bonus = game.prizes.find((p) => p.kind === 'star')
+    const bonus = game.phase !== 'fill' && game.prizes.find((p) => p.kind === 'star')
     const sparkle = toys.get(bonus)?.model.position.clone().project(camera)
     wall.render(renderer, c, t, result)
     renderer.setRenderTarget(target)

@@ -47,6 +47,8 @@ const game = new Game((event, prize) => {
     $('result').hidden = true
   }
 })
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) game.finishFill()
+
 function updateClock() {
   const ended = round.tick(Date.now())
   if (round.seconds !== shown) {
@@ -129,6 +131,7 @@ $('close').onclick = () => dialog.close()
 dialog.onclose = () => play.focus({ preventScroll: true })
 
 const labels = {
+  fill: ['↓', 'FILLING'],
   back: ['↑', 'BACK'],
   right: ['→', 'RIGHT'],
   drop: ['↓', 'DROP'],
@@ -160,7 +163,9 @@ function controls() {
         : result === 'win'
           ? 'TOY WON'
           : 'TRY AGAIN'
-      : 'CLAW IN MOTION'
+      : state === 'fill'
+        ? 'DROPPING TOYS'
+        : 'CLAW IN MOTION'
   $('direction').textContent = label
   $('touch').textContent = active
     ? game.holding

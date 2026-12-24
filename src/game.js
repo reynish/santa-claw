@@ -21,12 +21,8 @@ export const REFILL_BELOW = 0.85
 const REACH = 0.36 // as a fraction of toy size
 const GRIP_HEIGHT = 0.65
 const CLAW_CLEARANCE = 0.55
-// The lower boxes support a second tier, leaving the front row and chute visible.
-const upperRows = [
-  ['gift', 'bear', 'gift', 'gift', 'gift', 'bear', 'gift'],
-  ['gift', 'ball', 'gift', 'penguin', 'gift', 'penguin'],
-  ['gift', 'ball', 'gift', 'bear', 'gift'],
-]
+export const FILL_HEIGHT = 9
+const FILL_DURATION = 2.5
 const XZ = (body, x, z) => Math.hypot(body.position.x - x, body.position.z - z)
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 const random = (min, max) => min + Math.random() * (max - min)
@@ -111,33 +107,61 @@ export class Game {
     }
     this.prizes = []
     this.slots = []
-    const front = ['gift', 'bear', 'gift', 'penguin', 'gift', 'ball']
     for (let row = 0; row < 4; row++) {
       const count = row < 2 ? 7 : 6
       const left = row < 2 ? -4.21 : -2.15
       for (let col = 0; col < count; col++) {
         const x = left + ((4.23 - left) * col) / (count - 1)
-        const z = BACK_Z + row * 1.44
-        this.slots.push({ x, z })
-        this.spawn(x, FLOOR + 0.55, z, 'gift')
-        const kind = row < 2 ? 'gift' : front[(col + row * 2) % front.length]
-        this.spawn(x, 0.75, z, kind)
+        this.slots.push({ x, z: BACK_Z + row * 1.44 })
       }
     }
-    for (let i = 0; i < 20; i++) world.step(STEP)
-    upperRows.forEach((row, i) => {
-      const left = [-4.21, -4.21, -2.15][i]
-      row.forEach((kind, j) => this.spawn(left + j * 1.405, 2, BACK_Z + i * 1.44, kind))
+    // Keep tumbling toys out of the delivery chute until the pile settles.
+    this.chuteGuard = new Body({
+      position: new Vec3(HOME_X, 2.65, HOME_Z),
+      shape: new Box(new Vec3(1.05, 2, 1.05)),
     })
-    for (let i = 0; i < 24; i++) world.step(STEP)
-    this.spawn(0, 2.85, BACK_Z, 'star')
-    for (let i = 0; i < 24; i++) world.step(STEP)
-    this.capacity = this.prizes.length
+    world.addBody(this.chuteGuard)
+    this.fill = this.planFill()
+    this.capacity = this.fill.length
     this.removed = []
     this.remaining = this.vx = this.vz = 0
     this.grip = this.target = this.aimed = null
     this.holding = false
-    this.transition('back')
+    this.transition('fill')
+  }
+
+  planFill() {
+    const drops = []
+    const tops = [
+      ...Array(12).fill('gift'),
+      ...Array(5).fill('bear'),
+      ...Array(4).fill('penguin'),
+      ...Array(4).fill('ball'),
+    ]
+    // Stagger neighboring drops and leave enough time between toys in the
+    // same column for the preceding one to clear the opening.
+    const queue = (x, z, kind, at) => drops.push({ x, z, kind, at })
+    const slots = this.slots.filter(({ x, z }) => z !== BACK_Z || Math.abs(x) > 0.1)
+    while (slots.length) {
+      const [slot] = slots.splice(Math.floor(Math.random() * slots.length), 1)
+      const [kind] = tops.splice(Math.floor(Math.random() * tops.length), 1)
+      const layers = slots.length < 8 ? 2 : 3
+      const start = random(0, 0.42)
+      for (let i = 0; i < layers; i++) {
+        const offset = i === layers - 1 ? 0.13 : 0.05
+        const x = slot.x + random(-offset, offset)
+        const z = slot.z + random(-offset, offset)
+        queue(x, z, i === layers - 1 ? kind : 'gift', start + i * 0.36)
+      }
+    }
+    // Flat boxes support the bonus directly under the back stop.
+    for (let i = 0; i < 3; i++) queue(0, BACK_Z, 'gift', i * 0.36)
+    queue(0, BACK_Z, 'star', 1.22)
+    return drops.sort((a, b) => b.at - a.at)
+  }
+
+  finishFill() {
+    while (this.phase === 'fill') this.step()
   }
 
   spawn(x, y, z, kind) {
@@ -158,6 +182,14 @@ export class Game {
     else {
       body.addShape(new Box(new Vec3(0.35, 0.275, 0.31).scale(size)), new Vec3(0, -0.26 * size, 0))
       body.addShape(new Sphere(0.355 * size), new Vec3(0, 0.18 * size, 0))
+    }
+    if (this.phase === 'fill') {
+      body.velocity.y = -2.6
+      // Guide the four back-center boxes straight down during loading.
+      if (x === 0 && z === BACK_Z) {
+        body.linearFactor.set(0, 1, 0)
+        body.angularFactor.setZero()
+      }
     }
     this.world.addBody(body)
     this.prizes.push({ id: this.nextId++, kind, size, body, points: kind === 'star' ? 5 : 1 })
@@ -314,6 +346,21 @@ export class Game {
     const c = this.claw
     this.elapsed += STEP
     switch (this.phase) {
+      case 'fill':
+        while (this.fill.length && this.fill.at(-1).at <= this.elapsed) {
+          const { x, z, kind } = this.fill.pop()
+          this.spawn(x, FILL_HEIGHT, z, kind)
+        }
+        if (this.elapsed >= FILL_DURATION) {
+          this.world.removeBody(this.chuteGuard)
+          this.chuteGuard = null
+          for (const { body } of this.prizes) {
+            body.linearFactor.set(1, 1, 1)
+            body.angularFactor.set(1, 1, 1)
+          }
+          this.transition('back')
+        }
+        break
       case 'back':
         if (this.holding) c.anchorZ = Math.max(BACK_Z, c.anchorZ - SPEED * STEP)
         break

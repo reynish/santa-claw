@@ -4,7 +4,7 @@
 
 Your first hold starts the 60-second clock. Hold the joystick or space bar to move back. Release when the ring reaches your row. Hold again to move right. The ring turns yellow when a toy is within reach. Release to drop the claw. Aim for the center of a prize to keep it from slipping. The last drop counts if you release it before zero.
 
-The hopper holds 71 toys. The sparkling gold star gift starts in the middle of the back row. Hold all the way back, then aim for the center to win five points. Other prizes earn one point each. The pile carries over between rounds until fewer than 85% remain, then the machine restocks in a batch.
+Each page load drops 71 toys into a new arrangement. With reduced motion enabled, the pile appears already settled. The sparkling gold star gift starts in the middle of the back row. Hold all the way back, then aim for the center to win five points. Other prizes earn one point each. The pile carries over between rounds until fewer than 85% remain, then the machine restocks in a batch.
 
 Tap the trophy for your best score and game history. Scores, toy counts, drop counts and start times are saved in this browser's local storage. Only completed games count toward your high score. Clearing site data removes the history.
 

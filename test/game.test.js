@@ -1,13 +1,54 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
+import { random } from '../src/pixel.js'
+
+function readyGame(onEvent) {
+  const game = new Game(onEvent)
+  game.finishFill()
+  return game
+}
 
 function run(game, frames) {
   for (let i = 0; i < frames; i++) game.update(1 / 60)
 }
 
+test('a new machine drops its toys before accepting input and keeps the pile on replay', (t) => {
+  t.mock.method(Math, 'random', random(12345))
+  const events = []
+  const game = new Game((event) => events.push(event))
+  assert.equal(game.phase, 'fill')
+  assert.equal(game.prizes.length, 0)
+  run(game, 30)
+  assert.ok(game.prizes.length > 0 && game.prizes.length < game.capacity)
+  assert.ok(game.prizes.every(({ body }) => body.velocity.y < 0))
+  game.press()
+  game.release()
+  assert.deepEqual(events, [])
+  run(game, 135)
+  assert.equal(game.phase, 'back')
+  assert.equal(game.prizes.length, 71)
+  const first = game.prizes[0]
+  game.park()
+  assert.equal(game.prizes[0], first)
+  game.press()
+  assert.equal(game.holding, true)
+})
+
+test('different fills change the layout but keep the same prize mix', (t) => {
+  const rng = t.mock.method(Math, 'random', random(54321))
+  const a = readyGame()
+  rng.mock.mockImplementation(random(74832))
+  const b = readyGame()
+  const kinds = (game) => game.prizes.map((p) => p.kind).sort()
+  const bears = (game) => game.prizes.filter((p) => p.kind === 'bear')
+    .map((p) => Math.round(p.body.position.x)).sort()
+  assert.deepEqual(kinds(a), kinds(b))
+  assert.notDeepEqual(bears(a), bears(b))
+})
+
 test('two holds travel on separate axes and ignore input during the drop', () => {
-  const game = new Game()
+  const game = readyGame()
   const { anchorX, anchorZ } = game.claw
   game.press()
   run(game, 30)
@@ -28,7 +69,7 @@ test('two holds travel on separate axes and ignore input during the drop', () =>
 
 test('after idling, a full back hold and right hold put the physical claw over the preview', (t) => {
   t.mock.method(Math, 'random', () => 0.5)
-  const game = new Game()
+  const game = readyGame()
   run(game, 120)
   function stepAndCheck() {
     game.step()
@@ -78,7 +119,7 @@ test('a different toy moving into the drop path cannot replace the preview', (t)
 
 test('an empty drop returns home and starts a new round', () => {
   const events = []
-  const game = new Game((e) => events.push(e))
+  const game = readyGame((e) => events.push(e))
   game.press()
   game.release()
   game.press()
@@ -91,7 +132,7 @@ test('an empty drop returns home and starts a new round', () => {
 function drop(t, back, right) {
   t.mock.method(Math, 'random', () => 0.5)
   const won = []
-  const game = new Game((e, p) => {
+  const game = readyGame((e, p) => {
     if (e === 'win') won.push(p)
   })
   for (const frames of [back, right]) {
@@ -121,7 +162,9 @@ test('the gold star gift stays out of the hopper after delivery', (t) => {
 
 test('the next row forward has its own prize, separate from the back-center gift', (t) => {
   const { game } = drop(t, 62, 91)
-  assert.equal(game.aim().prize?.kind, 'penguin')
+  const { prize } = game.aim()
+  assert.ok(prize && prize.kind !== 'star')
+  assert.ok(Math.abs(prize.body.position.z + 0.72) < 0.4)
 })
 
 test('a slightly late release still holds the star', (t) => {
@@ -154,7 +197,7 @@ test('a regular front-row prize earns one point', (t) => {
 test('the deeper hopper restocks only below 85% and retains every prize type', (t) => {
   t.mock.method(Math, 'random', () => 0.5)
   const events = []
-  const game = new Game((e) => events.push(e))
+  const game = readyGame((e) => events.push(e))
   const contents = game.prizes.map((p) => p.kind).sort()
   assert.ok(game.prizes.some((p) => p.body.position.y < 0))
   for (const prize of game.prizes.slice(-10)) game.removePrize(prize)

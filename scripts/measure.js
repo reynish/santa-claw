@@ -12,6 +12,7 @@ function measure(layoutSeed, playerSeed) {
     const game = new Game((event) => {
       if (event === 'win') catches++
     })
+    game.finishFill()
     for (let i = 0; i < 50; i++) {
       const exposed = game.prizes.filter(({ body }) => {
         const { x, y, z } = body.position
