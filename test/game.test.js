@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
+import { makeClaw, makePrize } from '../src/models.js'
 import { random } from '../src/pixel.js'
 
 function readyGame(onEvent) {
@@ -224,4 +225,19 @@ test('the deeper hopper restocks only below 85% and retains every prize type', (
     game.release()
   }
   assert.equal(game.aim().prize?.kind, 'star')
+})
+
+test('every holiday toy kind builds colored geometry and scores its holiday value', () => {
+  const game = readyGame()
+  for (const kind of ['snowman', 'reindeer', 'gingerbread', 'bell', 'bear', 'penguin', 'ball', 'gift', 'star']) {
+    const prizes = game.prizes.filter((p) => p.kind === kind)
+    assert.ok(prizes.length > 0, `missing ${kind}`)
+    const expected = kind === 'star' ? 5 : kind === 'bell' ? 3 : 1
+    assert.ok(prizes.every((p) => p.points === expected))
+    const mesh = makePrize(kind, 1, 1.2)
+    assert.ok(mesh.geometry.attributes.position.count > 0)
+    assert.ok(mesh.geometry.attributes.color.count === mesh.geometry.attributes.position.count)
+  }
+  const claw = makeClaw()
+  assert.equal(typeof claw.userData.setOpen, 'function')
 })

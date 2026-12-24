@@ -133,10 +133,14 @@ export class Game {
   planFill() {
     const drops = []
     const tops = [
-      ...Array(12).fill('gift'),
-      ...Array(5).fill('bear'),
-      ...Array(4).fill('penguin'),
+      ...Array(5).fill('gift'),
+      ...Array(2).fill('bell'),
       ...Array(4).fill('ball'),
+      ...Array(3).fill('bear'),
+      ...Array(3).fill('penguin'),
+      ...Array(3).fill('snowman'),
+      ...Array(3).fill('reindeer'),
+      ...Array(2).fill('gingerbread'),
     ]
     // Stagger neighboring drops and leave enough time between toys in the
     // same column for the preceding one to clear the opening.
@@ -192,7 +196,8 @@ export class Game {
       }
     }
     this.world.addBody(body)
-    this.prizes.push({ id: this.nextId++, kind, size, body, points: kind === 'star' ? 5 : 1 })
+    const points = kind === 'star' ? 5 : kind === 'bell' ? 3 : 1
+    this.prizes.push({ id: this.nextId++, kind, size, body, points })
   }
 
   // Allow for the width of the claw. Even between four toys the open

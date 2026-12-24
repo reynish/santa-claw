@@ -4,11 +4,11 @@
 
 Your first hold starts the 60-second clock. Hold the joystick or space bar to move back. Release when the ring reaches your row. Hold again to move right. The ring turns yellow when a toy is within reach. Release to drop the claw. Aim for the center of a prize to keep it from slipping. The last drop counts if you release it before zero.
 
-Loading the page or choosing Play again drops 71 toys into a new arrangement. With reduced motion enabled, the pile appears already settled. The sparkling gold star gift starts in the middle of the back row. Hold all the way back, then aim for the center to win five points. Other prizes earn one point each. During a round, the machine restocks in a batch when fewer than 85% of the toys remain.
+Loading the page or choosing Play again drops 71 holiday toys—snowmen, reindeer, gingerbread buddies, penguins, bears, ornaments, wrapped gifts and golden sleigh bells—into a new arrangement on a snowy bed. With reduced motion enabled, the pile appears already settled. The sparkling gold star gift starts in the middle of the back row and scores five points; golden sleigh bells score three points, and other prizes earn one point each. During a round, the machine restocks in a batch when fewer than 85% of the toys remain.
 
-Tap the trophy for your best score and game history. Scores, toy counts, drop counts and start times are saved in this browser's local storage. Only completed games count toward your high score. Clearing site data removes the history.
+Tap the trophy for your Nice List rank, best score and game history. Scores, toy counts, drop counts and start times are saved in this browser's local storage. Only completed games count toward your high score. Clearing site data removes the history.
 
-The cabinet fills the browser window. Santa turns toward the claw on the LED back wall and faces you to announce the result.
+The cabinet fills the browser window. On the LED back wall, Santa turns toward the claw in front of a moonlit North Pole sky with northern lights and a flying sleigh, then faces you to announce the result.
 
 ## Run locally
 

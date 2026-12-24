@@ -65,13 +65,20 @@ main {
   width: var(--rim);
   background:
     repeating-linear-gradient(
-        #641439 0 5%,
-        #ffbd4a 5% 12%,
-        #fffcc1 12% 32%,
-        #ffbd4a 32% 38%,
-        #641439 38% 50%
+        #641439 0 3.5%,
+        #ffbd4a 3.5% 7%,
+        #fffcc1 7% 13.5%,
+        #ffbd4a 13.5% 16.5%,
+        #641439 16.5% 20%,
+        #1ad07f 20% 23.5%,
+        #d4ffea 23.5% 30%,
+        #1ad07f 30% 33%,
+        #641439 33% 36.5%,
+        #ff3d5a 36.5% 40%,
+        #ffdbe2 40% 46.5%,
+        #ff3d5a 46.5% 50%
       )
-      center/26% 13% repeat-y,
+      center/28% 24% repeat-y,
     linear-gradient(
       to right,
       #8e1434 10%,
@@ -357,7 +364,7 @@ li b {
 @keyframes chase {
   to {
     background-position:
-      center 14.94%,
+      center 31.58%,
       center;
   }
 }

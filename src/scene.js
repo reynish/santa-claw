@@ -96,24 +96,51 @@ export function scene(canvas) {
       }
     }
   }
-  // Prize bed and raised chute rim
+  // Snowy prize bed, drifts and festive chute rim
   for (const side of [-1, 1]) {
     box(HALF_WIDTH * side, 0.19 + FLOOR / 2, 0, 0.15, 0.44 - FLOOR, 6, 0x474071)
-    box(HALF_WIDTH * side, 0.43, 0, 0.17, 0.08, 6, 0xffb547)
+    box(HALF_WIDTH * side, 0.43, 0, 0.17, 0.08, 6, 0x18a86b)
     box(HALF_WIDTH * side, 0.49, 0, 0.13, 0.06, 6, 0xffefbe)
   }
-  box(0, FLOOR - 0.1, -1.05, 10.2, 0.2, 3.9, 0x4585a9)
-  box(1.1, FLOOR - 0.1, 1.95, 8, 0.2, 2.1, 0x4585a9)
+  box(0, FLOOR - 0.1, -1.05, 10.2, 0.2, 3.9, 0x90c7ee)
+  box(1.1, FLOOR - 0.1, 1.95, 8, 0.2, 2.1, 0x90c7ee)
+  const drift = new T.SphereGeometry(1, 14, 8)
+  for (const [x, z, sx, sy, sz] of [
+    [-4.1, -2.82, 1.45, 0.2, 0.42],
+    [-2.0, -2.84, 1.55, 0.17, 0.4],
+    [0.0, -2.85, 1.5, 0.18, 0.4],
+    [2.05, -2.84, 1.55, 0.17, 0.4],
+    [4.1, -2.82, 1.45, 0.2, 0.42],
+  ]) {
+    const mound = new T.Mesh(drift, toon(0xb8e0ff))
+    mound.scale.set(sx, sy, sz)
+    mound.position.set(x, FLOOR, z)
+    world.add(mound)
+  }
   box(-3.95, FLOOR - 0.42, 1.95, 2.2, 0.2, 2.1, 0x13122a)
-  box(-3.95, 0.3 + FLOOR / 2, 0.9, 2.2, 0.65 - FLOOR, 0.12, 0x252346)
-  box(-2.9, 0.3 + FLOOR / 2, 1.95, 0.12, 0.65 - FLOOR, 2.1, 0x51446a)
-  box(-3.95, 0.65, 0.9, 2.22, 0.09, 0.18, 0xffb547)
-  box(-2.9, 0.65, 1.95, 0.18, 0.09, 2.1, 0xffb547)
+  box(-3.95, 0.3 + FLOOR / 2, 0.9, 2.2, 0.65 - FLOOR, 0.12, 0x9e1c3b)
+  box(-2.9, 0.3 + FLOOR / 2, 1.95, 0.12, 0.65 - FLOOR, 2.1, 0xb72646)
+  box(-3.95, 0.65, 0.9, 2.22, 0.09, 0.18, 0xd8f0ff)
+  box(-2.9, 0.65, 1.95, 0.18, 0.09, 2.1, 0xd8f0ff)
   box(-3.95, 0.21 + FLOOR / 2, 2.98, 2.2, 0.42 - FLOOR, 0.15, 0xb72b4a)
-  box(-3.95, 0.43, 2.98, 2.2, 0.08, 0.16, 0xffab3a)
+  box(-3.95, 0.43, 2.98, 2.2, 0.08, 0.16, 0x19b571)
   const claw = makeClaw()
   world.add(claw)
-  const cable = new T.Mesh(new T.CylinderGeometry(0.077, 0.077, 1, 8), toon(0x9ba9c4))
+  const stripe = new Uint8Array(16 * 16 * 4)
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const red = (x + y) % 8 < 4
+      stripe.set(red ? [244, 46, 70, 255] : [255, 249, 236, 255], (y * 16 + x) * 4)
+    }
+  }
+  const cane = new T.DataTexture(stripe, 16, 16)
+  cane.colorSpace = T.SRGBColorSpace
+  cane.wrapS = cane.wrapT = T.RepeatWrapping
+  cane.magFilter = cane.minFilter = T.NearestFilter
+  cane.needsUpdate = true
+  const cablePaint = toon(0xffffff).clone()
+  cablePaint.map = cane
+  const cable = new T.Mesh(new T.CylinderGeometry(0.077, 0.077, 1, 8), cablePaint)
   world.add(cable)
   // Keep the claw and cable visible behind tall stacks, with the same lighting.
   const clawLayer = 1
@@ -123,12 +150,12 @@ export function scene(canvas) {
   ambient.layers.enable(clawLayer)
   const cart = new T.Group()
   world.add(cart)
-  box(0, 0.04, 0, 0.86, 0.32, 0.52, 0x7686ae, cart)
-  box(0, -0.14, 0, 0.66, 0.08, 0.46, 0x455078, cart)
-  box(0, 0.04, 0.27, 0.36, 0.1, 0.04, 0xffbc38, cart)
+  box(0, 0.04, 0, 0.86, 0.32, 0.52, 0xd42c49, cart)
+  box(0, -0.14, 0, 0.66, 0.08, 0.46, 0x179e63, cart)
+  box(0, 0.04, 0.27, 0.36, 0.1, 0.04, 0xffcc42, cart)
   const toys = new Map()
   const shadow = new T.CircleGeometry(0.5, 14).rotateX(-Math.PI / 2)
-  const shade = new T.MeshBasicMaterial({ color: 0x29396b })
+  const shade = new T.MeshBasicMaterial({ color: 0x5570ad })
   const up = new T.Vector3(0, 1, 0),
     dir = new T.Vector3()
   // Keep the aiming guide legible even when another prize hides the target.
@@ -274,10 +301,19 @@ export function scene(canvas) {
     dir.subVectors(cart.position, cable.position)
     cable.position.addScaledVector(dir, 0.5)
     cable.scale.y = dir.length()
+    cane.repeat.set(1, cable.scale.y * 1.45)
     cable.quaternion.setFromUnitVectors(up, dir.normalize())
     aim(point, headY)
-    const bonus = game.phase !== 'fill' && game.prizes.find((p) => p.kind === 'star')
+    const active = game.phase !== 'fill'
+    const bonus = active && game.prizes.find((p) => p.kind === 'star')
     const sparkle = toys.get(bonus)?.model.position.clone().project(camera)
+    const bells = active
+      ? game.prizes
+          .filter((p) => p.kind === 'bell')
+          .map((p) => toys.get(p)?.model.position.clone().project(camera))
+          .filter(Boolean)
+          .map((v) => ({ x: ((1 + v.x) * w) / 2, y: ((1 - v.y) * h) / 2 }))
+      : []
     wall.render(renderer, c, t, result)
     renderer.setRenderTarget(target)
     renderer.render(world, camera)
@@ -287,7 +323,8 @@ export function scene(canvas) {
     camera.layers.set(0)
     renderer.setRenderTarget(null)
     renderer.render(post, camera)
-    return sparkle && { x: ((1 + sparkle.x) * w) / 2, y: ((1 - sparkle.y) * h) / 2 }
+    if (sparkle) return { x: ((1 + sparkle.x) * w) / 2, y: ((1 - sparkle.y) * h) / 2, bells }
+    return bells.length ? { bells } : null
   }
   return { resize, render }
 }

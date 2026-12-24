@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Round, Scorebook } from '../src/round.js'
+import { Round, Scorebook, niceListRank } from '../src/round.js'
 
 function storage() {
   const data = new Map()
@@ -81,4 +81,12 @@ test('blocked storage still allows play and keeps a session score', () => {
   round.tick(60000)
   assert.equal(book.best, 1)
   assert.equal(book.storage, null)
+})
+
+test('scores earn festive Nice List ranks', () => {
+  assert.equal(niceListRank(0), 'Lump of Coal Club')
+  assert.equal(niceListRank(2), 'Stocking Stuffer')
+  assert.equal(niceListRank(5), 'Workshop Apprentice')
+  assert.equal(niceListRank(9), 'Head Elf Toymaker')
+  assert.equal(niceListRank(14), 'Santa’s Nice List VIP')
 })

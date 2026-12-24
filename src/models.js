@@ -148,6 +148,100 @@ function penguin(p, variant) {
   p.oval(snow, 0.128, 0.488, 0, 0.19, 0.19, 0.19)
 }
 
+function snowman(p, variant) {
+  const [scarf, band] = [
+    [red, 0x16c172],
+    [0x16c172, red],
+    [0x24c9fb, gold],
+  ][variant % 3]
+  const hat = 0x352954
+  p.oval(snow, 0, -0.255, 0, 0.74, 0.56, 0.7)
+  p.oval(ink, 0, -0.19, 0.34, 0.085, 0.085, 0.05)
+  p.oval(ink, 0, -0.33, 0.33, 0.085, 0.085, 0.05)
+  p.oval(scarf, 0, -0.02, 0, 0.62, 0.16, 0.58)
+  p.box(scarf, 0.14, -0.14, 0.27, 0.12, 0.24, 0.08, 0.22)
+  p.oval(snow, 0, 0.17, 0, 0.62, 0.49, 0.58)
+  for (const s of sides) p.oval(0xff8292, s * 0.2, 0.12, 0.25, 0.09, 0.055, 0.04)
+  eyes(p, 0.19, 0.265)
+  p.add(new THREE.ConeGeometry(0.068, 0.24, 8), 0xff7f1e, 0, 0.135, 0.35, Math.PI / 2)
+  p.drum(hat, 0.37, 0.055, 0.31)
+  p.drum(band, 0.415, 0.055, 0.222)
+  p.drum(hat, 0.5, 0.14, 0.215, 0.23)
+}
+
+function reindeer(p, variant) {
+  const [fur, collar] = [
+    [0xb86838, red],
+    [0x9e5330, 0x16c172],
+    [0xd17e45, red],
+  ][variant % 3]
+  const tan = 0xf7d7a8,
+    antler = 0xf2bf6d
+  p.oval(fur, 0, -0.26, 0, 0.62, 0.53, 0.55)
+  p.oval(tan, 0, -0.25, 0.18, 0.4, 0.38, 0.22)
+  for (const s of sides) {
+    p.oval(fur, s * 0.31, -0.22, 0.05, 0.21, 0.35, 0.23, s * 0.52)
+    p.oval(fur, s * 0.19, -0.4, 0.15, 0.25, 0.26, 0.3)
+    p.oval(0x4b2628, s * 0.19, -0.41, 0.27, 0.17, 0.16, 0.12)
+    p.oval(fur, s * 0.38, 0.28, -0.02, 0.24, 0.14, 0.12, s * 0.35)
+    p.oval(tan, s * 0.37, 0.28, 0.02, 0.15, 0.08, 0.07, s * 0.35)
+    p.box(antler, s * 0.19, 0.49, -0.03, 0.075, 0.24, 0.075, -s * 0.26)
+    p.box(antler, s * 0.29, 0.52, -0.03, 0.068, 0.13, 0.068, -s * 0.85)
+    p.box(antler, s * 0.13, 0.55, -0.03, 0.062, 0.11, 0.062, s * 0.35)
+  }
+  p.oval(collar, 0, -0.09, 0, 0.58, 0.14, 0.54)
+  p.oval(gold, 0, -0.11, 0.29, 0.14, 0.14, 0.14)
+  p.oval(fur, 0, 0.17, 0, 0.74, 0.57, 0.64)
+  eyes(p, 0.2, 0.295)
+  p.oval(tan, 0, 0.11, 0.3, 0.32, 0.21, 0.17)
+  p.oval(0xff2038, 0, 0.15, 0.39, 0.16, 0.14, 0.14)
+  p.oval(snow, -0.03, 0.18, 0.45, 0.05, 0.04, 0.03)
+}
+
+function gingerbread(p, variant) {
+  const dough = 0xc96e2c
+  const [gum1, gum2] = [
+    [red, 0x16c172],
+    [0x16c172, red],
+    [0xff569c, 0x24c9fb],
+  ][variant % 3]
+  p.oval(dough, 0, -0.22, 0, 0.62, 0.52, 0.44)
+  for (const s of sides) {
+    p.oval(dough, s * 0.34, -0.15, 0.03, 0.22, 0.34, 0.22, s * 0.68)
+    p.oval(snow, s * 0.39, -0.19, 0.04, 0.11, 0.21, 0.23, s * 0.68)
+    p.oval(dough, s * 0.18, -0.41, 0.08, 0.24, 0.25, 0.28)
+    p.oval(snow, s * 0.18, -0.37, 0.09, 0.25, 0.08, 0.29)
+    p.box(gum1, s * 0.09, -0.02, 0.22, 0.13, 0.09, 0.07, -s * 0.25)
+    p.oval(snow, s * 0.16, 0.42, 0.06, 0.18, 0.1, 0.2, -s * 0.35)
+    p.oval(0xff798c, s * 0.21, 0.16, 0.22, 0.09, 0.055, 0.04)
+  }
+  p.oval(gum1, 0, -0.16, 0.22, 0.11, 0.11, 0.07)
+  p.oval(gum2, 0, -0.3, 0.21, 0.11, 0.11, 0.07)
+  p.oval(snow, 0, -0.02, 0.24, 0.08, 0.08, 0.07)
+  p.oval(dough, 0, 0.21, 0, 0.72, 0.58, 0.5)
+  p.oval(snow, 0, 0.45, 0.06, 0.34, 0.11, 0.24)
+  eyes(p, 0.24, 0.235)
+  p.oval(snow, 0, 0.13, 0.245, 0.2, 0.065, 0.04)
+}
+
+function bell(p) {
+  p.oval(0xd97b16, 0, -0.45, 0, 0.22, 0.22, 0.22)
+  p.drum(0xffcf36, -0.34, 0.11, 0.46, 0.4)
+  p.drum(ink, -0.392, 0.02, 0.4, 0.4)
+  p.drum(red, -0.25, 0.07, 0.395, 0.37)
+  p.drum(gold, -0.05, 0.34, 0.37, 0.29)
+  p.oval(gold, 0, 0.12, 0, 0.58, 0.34, 0.58)
+  p.oval(0xfff7b8, -0.15, 0.1, 0.25, 0.1, 0.18, 0.05, -0.35)
+  p.add(new THREE.TorusGeometry(0.11, 0.035, 6, 12), 0xffdf5e, 0, 0.44, 0)
+  for (const s of sides) {
+    p.oval(0x16c172, s * 0.19, 0.31, 0.14, 0.26, 0.12, 0.11, -s * 0.35)
+    const loop = new THREE.TorusGeometry(0.11, 0.042, 6, 10).scale(1.1, 0.72, 1.3)
+    p.add(loop, red, s * 0.14, 0.36, 0.18, 0, 0, s * 0.38)
+    p.oval(0xff4d5e, s * 0.06, 0.29, 0.22, 0.09, 0.09, 0.09)
+  }
+  p.oval(red, 0, 0.35, 0.22, 0.13, 0.13, 0.14)
+}
+
 function starPlate(radius) {
   return plate(
     Array.from({ length: 10 }, (_, i) => {
@@ -164,7 +258,7 @@ function star(p) {
   p.add(starPlate(0.25), 0xfff675, 0, -0.042, 0.48)
 }
 
-const builders = { bear, penguin, ball, gift, star }
+const builders = { bear, penguin, snowman, reindeer, gingerbread, bell, ball, gift, star }
 const toys = new Map()
 
 export function makePrize(kind, id, size) {
@@ -184,14 +278,18 @@ function housing() {
   const p = new Parts()
   p.drum(slate, 0.045, 0.143, 0.255, 0.32)
   p.drum(chrome, 0.125, 0.099, 0.341)
-  p.drum(gold, 0.191, 0.054, 0.36)
-  p.drum(red, 0.323, 0.237, 0.363, 0.324)
+  p.drum(snow, 0.196, 0.072, 0.378)
+  p.drum(red, 0.323, 0.225, 0.363, 0.324)
   p.drum(red, 0.478, 0.083, 0.324, 0.235)
   p.drum(gold, 0.53, 0.044, 0.237)
   p.drum(slate, 0.582, 0.065, 0.149)
   p.drum(steel, 0.637, 0.047, 0.126)
   p.add(starPlate(0.134), 0xffeb72, 0, 0.341, 0.343, -0.16)
-  for (const side of sides) p.oval(gold, side * 0.233, 0.325, 0.246, 0.079, 0.079, 0.079)
+  for (const side of sides) {
+    p.oval(0x16c172, side * 0.12, 0.5, 0.25, 0.19, 0.085, 0.08, -side * 0.35)
+    p.oval(gold, side * 0.233, 0.325, 0.246, 0.079, 0.079, 0.079)
+  }
+  p.oval(red, 0, 0.51, 0.28, 0.085, 0.085, 0.085)
   return new THREE.Mesh(p.geometry(), paint)
 }
 

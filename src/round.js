@@ -1,6 +1,14 @@
 export const DURATION = 60
 const prefix = 'santa-claw:round:'
 
+export function niceListRank(score) {
+  if (score >= 12) return 'Santa’s Nice List VIP'
+  if (score >= 8) return 'Head Elf Toymaker'
+  if (score >= 4) return 'Workshop Apprentice'
+  if (score >= 1) return 'Stocking Stuffer'
+  return 'Lump of Coal Club'
+}
+
 // Separate entries prevent a new game (or another tab) overwriting old scores.
 export class Scorebook {
   constructor(getStorage = () => window.localStorage) {

@@ -1,4 +1,5 @@
 import { finale } from './effects.js'
+import { niceListRank } from './round.js'
 const $ = (id) => document.getElementById(id)
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -9,6 +10,9 @@ export function showScores(book, round) {
   const dialog = $('scores')
   dialog.classList.toggle('record', record)
   $('headline').textContent = record ? 'New high score!' : end ? 'Time’s up!' : 'Scoreboard'
+  const ranked = end || book.best > 0
+  $('rank').hidden = !ranked
+  if (ranked) $('rank').textContent = '✦ ' + niceListRank(end ? entry.score : book.best) + ' ✦'
   $('latest').hidden = !end
   $('final-score').textContent = entry?.score ?? 0
   $('best').textContent = book.best

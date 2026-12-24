@@ -165,9 +165,11 @@ function controls() {
     : result
       ? points === 5
         ? 'STAR BONUS'
-        : result === 'win'
-          ? 'TOY WON'
-          : 'TRY AGAIN'
+        : points === 3
+          ? 'BELL BONUS'
+          : result === 'win'
+            ? 'TOY WON'
+            : 'TRY AGAIN'
       : state === 'fill'
         ? 'DROPPING TOYS'
         : 'CLAW IN MOTION'
@@ -183,8 +185,14 @@ function controls() {
   stick($('stick'), game.holding ? game.phase : null)
 }
 
+let marqueePhase = -1
 function draw(now) {
   controls()
+  const bulb = reducedMotion.matches ? 0 : Math.floor(now / 450) % 2
+  if (bulb !== marqueePhase) {
+    marqueePhase = bulb
+    marquee($('logo'), bulb)
+  }
   const bonus = stage.render(game, now / 1000, result)
   celebrate(now / 1000, bonus, game, result, points)
 }
@@ -205,7 +213,8 @@ function layout() {
       Math.round((layer.clientWidth * layer.height) / Math.max(1, layer.clientHeight)),
     )
   }
-  marquee($('logo'))
+  marqueePhase = reducedMotion.matches ? 0 : Math.floor(performance.now() / 450) % 2
+  marquee($('logo'), marqueePhase)
   cabinet($('frame'))
   previous = ''
   if (last === undefined) requestAnimationFrame(frame)

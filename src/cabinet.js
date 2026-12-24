@@ -15,7 +15,22 @@ const letters = {
   L: [96, 96, 96, 96, 96, 96, 96, 127, 127],
   W: [387, 387, 387, 387, 411, 447, 511, 495, 198],
 }
-export function marquee(canvas) {
+const holly = [
+  '..gg...gg..',
+  '.gggg.gggg.',
+  'gggggrggggg',
+  '.gggrrrggg.',
+  '....r.r....',
+]
+const hollyPalette = { g: '#1dc978', r: '#ff334b' }
+const bulbColors = [
+  ['#ff3856', '#ffd9e0', '#a81b39'],
+  ['#22de86', '#d9fff0', '#127d52'],
+  ['#ffb830', '#fff8c8', '#b06a17'],
+  ['#4ec9ff', '#e3f9ff', '#216fa8'],
+]
+
+export function marquee(canvas, phase = 0) {
   const { rect, panel, sprite, spark, ctx } = brush(canvas)
   const w = canvas.width
   ctx.clearRect(0, 0, w, 72)
@@ -81,14 +96,17 @@ export function marquee(canvas) {
   ]
   for (const x of [left - 31, w - left + 31]) {
     sprite(x - 11, 27, star, { k: '#4c1331', y: '#ffdb2d', w: cream, g: gold }, 2)
+    sprite(x - 11, 18, holly, hollyPalette, 2)
     spark(x - 10, 24, cream)
     spark(x + 10, 51, cream)
   }
   for (let i = 0; 22 + i * 17 < w - 15; i++) {
     const x = 22 + i * 17
+    const [lit, core, dim] = bulbColors[i % bulbColors.length]
+    const bright = (i + phase) % 2 === 0
     panel(x - 3, 62, 7, 7, wine)
-    panel(x - 2, 62, 5, 5, gold, 1)
-    rect(x - 1, 62, 3, 4, cream)
+    panel(x - 2, 62, 5, 5, bright ? lit : dim, 1)
+    if (bright) rect(x - 1, 62, 3, 4, core)
   }
   // Snow cap
   panel(3, 2, w - 6, 12, ink, 4)
@@ -134,6 +152,18 @@ export function cabinet(canvas) {
       rect(x - 1, y - 2, 4, 3, '#ff8571')
       rect(x, y, 3, 1, wine)
     }
+  // Settled snow puffs and holly on the control deck shoulders
+  for (const [x, sw] of [
+    [6, 26],
+    [28, 14],
+    [w - 32, 26],
+    [w - 42, 14],
+  ]) {
+    panel(x, 335, sw, 7, '#86b6e4', 2)
+    panel(x, 333, sw, 6, '#fffbff', 2)
+  }
+  sprite(16, 336, holly, hollyPalette, 1)
+  sprite(w - 27, 336, holly, hollyPalette, 1)
   b.ctx.translate(Math.round((w - 384) * 0.21), 0)
   // Collection door
   panel(22, 348, 75, 42, '#ff7960', 4)
@@ -175,9 +205,10 @@ export function stick(canvas, direction) {
     y = 351 - (direction === 'back' ? 9 : 0)
   for (let j = 375; j > y; j--) {
     const k = Math.round(157 + ((x - 157) * (375 - j)) / (375 - y))
+    const redStripe = (j + k + 400) % 8 < 4
     rect(k - 6, j, 13, 1, ink)
-    rect(k - 4, j, 9, 1, '#8386b0')
-    rect(k - 2, j, 4, 1, '#faf6ff')
+    rect(k - 4, j, 9, 1, redStripe ? '#d9213c' : '#d8e4f8')
+    rect(k - 2, j, 4, 1, redStripe ? '#ff747a' : '#fffdf5')
   }
   disk(x, y, 18, ink)
   disk(x, y, 15, '#941538')

@@ -61,17 +61,46 @@ export function gaze(claw) {
   }
 }
 
-function drawSky(canvas) {
-  const { width: w, height: h } = canvas
-  const { rect, spark } = brush(canvas)
+const sleighSprite = [
+  '............rr...........',
+  '...........rrr...a...a...',
+  '..y.......yyyy..aaa.aaa..',
+  '.yyy.rr..yyyyyy..dd.ddm..',
+  'rrrrryyy.yyyyhhddddhdddd.',
+  '.rrrrrrrrrrrr...d.d..d.d.',
+  '..k....k..k..............',
+  '.kkkkkkkkkkk.............',
+]
+const sleighPalette = {
+  r: '#e03253',
+  y: '#ffd966',
+  k: '#9fd0fa',
+  d: '#b5724a',
+  a: '#ffe08a',
+  h: '#84b7eb',
+  m: '#ff2e4c',
+}
+
+function buildSkyLayers(w, h) {
+  const backdrop = document.createElement('canvas')
+  const hills = document.createElement('canvas')
+  backdrop.width = hills.width = w
+  backdrop.height = hills.height = h
+  const bg = brush(backdrop)
+  const fg = brush(hills)
   const rng = random(120)
   const hues = ['#14123e', '#19194f', '#1e215f', '#292d78', '#393886', '#43449c', '#5a53ae', '#6e67b9']
-  hues.forEach((color, i) => rect(0, h * 0.09 * i, w, h, color))
+  hues.forEach((color, i) => bg.rect(0, h * 0.09 * i, w, h, color))
+  const mx = Math.round(w * 0.82),
+    my = Math.round(h * 0.22)
+  bg.disk(mx, my, 8, '#fff7c7')
+  bg.disk(mx - 3, my - 2, 7, '#1e215f')
   for (let i = 0; i < (w * h) / 90; i++) {
     const x = rng() * w,
       y = rng() * h * 0.74
-    if (i % 15 === 0) spark(x, y, i % 2 ? '#ffdf7b' : '#8cecff', 1 + Math.round(rng() * 2))
-    else rect(x, y, 1, 1, i % 2 ? '#9d9fe8' : '#675db0')
+    if (Math.hypot(x - mx, y - my) < 12) continue
+    if (i % 15 === 0) bg.spark(x, y, i % 2 ? '#ffdf7b' : '#8cecff', 1 + Math.round(rng() * 2))
+    else bg.rect(x, y, 1, 1, i % 2 ? '#9d9fe8' : '#675db0')
   }
   function tree(x, y, size, near) {
     for (let k = 0; k < 4; k++) {
@@ -79,13 +108,13 @@ function drawSky(canvas) {
       const len = Math.ceil(size * (0.33 + k * 0.048))
       for (let j = 0; j < len; j++) {
         const r = Math.floor(j * 0.5)
-        rect(x - r, top + j, 2 * r + 1, 1, near ? '#10416a' : '#302e74')
-        if (j < len * 0.62) rect(x - r, top + j, 2 * r + 1, 1, near ? '#67bad5' : '#59599f')
+        fg.rect(x - r, top + j, 2 * r + 1, 1, near ? '#10416a' : '#302e74')
+        if (j < len * 0.62) fg.rect(x - r, top + j, 2 * r + 1, 1, near ? '#67bad5' : '#59599f')
       }
       if (near)
         for (let i = 0; i <= k + 1; i++) {
           const dx = (i / (k + 1) - 0.5) * len * 0.64
-          rect(
+          fg.rect(
             x + dx,
             top + len * 0.8 - Math.abs(dx) * 0.27,
             2,
@@ -94,30 +123,77 @@ function drawSky(canvas) {
           )
         }
     }
-    if (near) spark(x, y - size, '#ffe673', 3)
+    if (near) fg.spark(x, y - size, '#ffe673', 3)
   }
   for (let x = 0; x < w; x++) {
     const horizon = h * (0.7 + 0.04 * Math.cos(x / 21) + 0.04 * Math.sin(x / 9))
-    rect(x, horizon, 1, h, '#4b559d')
-    rect(x, horizon, 1, 2, '#918dd9')
-    rect(x, h * (0.83 + Math.sin(x / 18) * 0.04), 1, h, '#2f316f')
-    rect(x, h * (0.91 + Math.cos(x / 30) * 0.05), 1, h, '#1c1e51')
+    fg.rect(x, horizon, 1, h, '#4b559d')
+    fg.rect(x, horizon, 1, 2, '#a7b6ef')
+    fg.rect(x, h * (0.83 + Math.sin(x / 18) * 0.04), 1, h, '#2f316f')
+    fg.rect(x, h * (0.91 + Math.cos(x / 30) * 0.05), 1, h, '#1c1e51')
   }
   for (let x = 0; x < w; x += 7) tree(x, h * 0.76, 10 + rng() * h * 0.34, false)
+  for (const cx of [Math.round(w * 0.24), Math.round(w * 0.76)]) {
+    const cy = Math.round(h * 0.77)
+    fg.rect(cx - 7, cy - 6, 14, 7, '#51284e')
+    fg.rect(cx + 3, cy - 11, 3, 5, '#6d3154')
+    for (let r = 0; r < 5; r++) {
+      fg.rect(cx - 9 + r, cy - 6 - r, 18 - r * 2, 1, r < 2 ? '#e8f7ff' : '#96c4ec')
+    }
+    fg.rect(cx - 4, cy - 4, 3, 3, '#ffe26a')
+    fg.rect(cx + 1, cy - 4, 3, 3, '#ffe26a')
+  }
   for (const side of [-1, 1]) {
     const edge = side === 1 ? w : 0
     tree(edge - side * w * 0.07, h * 0.79, h * 0.49, true)
     tree(edge - side * w * 0.17, h * 0.82, h * 0.4, true)
   }
-  // A garland runs along the top of the screen.
+  return { backdrop, hills }
+}
+
+function paintSky(canvas, layers, tick) {
+  const { width: w, height: h } = canvas
+  const { ctx, rect, sprite, spark } = brush(canvas)
+  ctx.drawImage(layers.backdrop, 0, 0)
+  const phase = tick * 0.24
+  for (let x = 0; x < w; x += 2) {
+    const wave = Math.sin(x * 0.055 + phase) * 5 + Math.cos(x * 0.028 - phase * 0.7) * 4
+    const top = Math.round(h * 0.19 + wave)
+    const len = Math.round(8 + 6 * Math.sin(x * 0.09 - phase * 0.8) ** 2)
+    if ((x + tick) % 6 < 4) {
+      rect(x, top, 2, Math.max(2, Math.round(len * 0.45)), '#3c5ec2')
+      rect(x, top + Math.round(len * 0.35), 2, Math.round(len * 0.5), '#25b89a')
+      if ((x + tick) % 4 === 0) rect(x, top + Math.round(len * 0.72), 2, 3, '#4ef5b0')
+    }
+  }
+  const cycle = 110
+  const progress = tick === 0 ? 0.56 : (tick % cycle) / cycle
+  if (progress < 0.78) {
+    const sx = Math.round(-28 + (w + 48) * (progress / 0.78))
+    const sy = Math.round(h * 0.21 + Math.sin(progress * 11) * 3)
+    sprite(sx, sy, sleighSprite, sleighPalette, 1)
+    spark(sx + 22, sy + 3, '#ff4d6a', 1)
+  }
+  ctx.drawImage(layers.hills, 0, 0)
+  for (const cx of [Math.round(w * 0.24), Math.round(w * 0.76)]) {
+    const puff = tick % 6
+    rect(cx + 4 + Math.floor(puff / 3), Math.round(h * 0.77) - 13 - Math.floor(puff / 2), 2, 1, '#b7c9f2')
+  }
   const span = w / Math.max(2, Math.round(w / 56))
+  const bulbs = ['#ff4259', '#fee159', '#2bffa8', '#70b8ff']
   for (let x = 0; x < w; x++) {
     const y = Math.round(4 + 8 * Math.sin((x * Math.PI) / span) ** 2)
-    rect(x, y, 1, 1, '#776bc2')
+    rect(x, y, 1, 1, '#269e73')
     if (x % 8 === 4) {
+      const idx = Math.floor(x / 8)
+      const bright = (idx + tick) % 2 === 0
+      const hue = bulbs[idx % 4]
       rect(x, y, 1, 3, '#0e122e')
-      rect(x - 1, y + 2, 3, 3, ['#ff535c', '#fee159', '#30ffbe', '#8cafff'][Math.floor(x / 8) % 4])
-      rect(x, y + 2, 1, 2, '#fffadb')
+      rect(x - 1, y + 2, 3, 3, hue)
+      if (bright) {
+        rect(x, y + 2, 1, 2, '#fffef0')
+        spark(x, y + 3, hue, 2)
+      }
     }
   }
 }
@@ -149,12 +225,18 @@ export function display() {
     magFilter: T.NearestFilter,
     minFilter: T.NearestFilter,
   })
-  let previous = 0
+  const reduce =
+    typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false }
+  let previous = 0,
+    skyLayers = null,
+    skyTick = -1
   function resize(w, h) {
     texture.dispose()
     sky.width = Math.ceil(w / 2)
     sky.height = Math.ceil(h / 2)
-    drawSky(sky)
+    skyLayers = buildSkyLayers(sky.width, sky.height)
+    skyTick = -1
+    paintSky(sky, skyLayers, 0)
     texture.needsUpdate = true
     target.setSize(sky.width, sky.height)
     const size = Math.min(w * 0.72, h - 169)
@@ -166,6 +248,12 @@ export function display() {
     camera.updateProjectionMatrix()
   }
   function render(renderer, claw, t, result) {
+    const tick = reduce.matches ? 0 : Math.floor(t * 5)
+    if (skyLayers && tick !== skyTick) {
+      skyTick = tick
+      paintSky(sky, skyLayers, tick)
+      texture.needsUpdate = true
+    }
     const { head, eyes, brows, mouth, tongue } = model
     const { yaw, pitch } = gaze(claw)
     const follow = 1 - Math.exp(-12 * Math.max(0, t - previous))
