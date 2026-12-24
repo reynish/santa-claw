@@ -50,7 +50,7 @@ test('after idling, a full back hold and right hold put the physical claw over t
     assert.equal(game.claw.z, back)
   }
   const preview = game.aim()
-  assert.equal(preview.prize?.kind, 'penguin')
+  assert.equal(preview.prize?.kind, 'star')
   assert.ok(preview.prize.body.position.z < -2)
   game.release()
   for (let i = 0; i < 60 && game.phase === 'drop'; i++) {
@@ -111,7 +111,7 @@ function attempt(t, back, right) {
 }
 
 test('the gold star gift stays out of the hopper after delivery', (t) => {
-  const { game, won } = attempt(t, 62, 91)
+  const { game, won } = attempt(t, 120, 91)
   assert.equal(won.length, 1)
   assert.equal(won[0].kind, 'star')
   assert.equal(won[0].points, 5)
@@ -119,8 +119,13 @@ test('the gold star gift stays out of the hopper after delivery', (t) => {
   assert.ok(!game.prizes.includes(won[0]))
 })
 
+test('the next row forward has its own prize, separate from the back-center gift', (t) => {
+  const { game } = drop(t, 62, 91)
+  assert.equal(game.aim().prize?.kind, 'penguin')
+})
+
 test('a slightly late release still holds the star', (t) => {
-  const { won } = attempt(t, 62, 99)
+  const { won } = attempt(t, 120, 99)
   assert.equal(won[0]?.kind, 'star')
 })
 
@@ -136,7 +141,7 @@ test('a drop between four stacks closes at the pile without grabbing a toy', (t)
 })
 
 test('releasing a fifth of a second past the star misses it', (t) => {
-  const { won } = attempt(t, 62, 103)
+  const { won } = attempt(t, 120, 103)
   assert.equal(won.length, 0)
 })
 
@@ -160,4 +165,11 @@ test('the deeper hopper restocks only below 85% and retains every prize type', (
   assert.equal(game.prizes.length, 71)
   assert.deepEqual(game.prizes.map((p) => p.kind).sort(), contents)
   assert.deepEqual(events, ['refill'])
+  run(game, 120)
+  for (const frames of [120, 91]) {
+    game.press()
+    run(game, frames)
+    game.release()
+  }
+  assert.equal(game.aim().prize?.kind, 'star')
 })

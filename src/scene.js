@@ -4,26 +4,26 @@ import { display } from './display.js'
 import { toon } from './materials.js'
 import { makeClaw, makePrize } from './models.js'
 
-// Fit the rear of the overhead tracks and the front lip of the hopper.
-// A taller cabinet adds space above the toys without stretching the claw.
+const HALF_WIDTH = 5.12
+
+// Keep the camera level so the top and bottom of the glass have the
+// same width. Shift the lens down to see into the hopper.
 export function frameCabinet(camera, w, h) {
-  const extra = (h - 276) / 24
-  const railY = 7.5 + extra
-  const center = (railY + FLOOR) / 2
-  const distance = 23 + extra * 1.6
-  const angle = 0.5
-  camera.position.set(0, center + distance * Math.sin(angle), distance * Math.cos(angle))
-  camera.lookAt(0, center, 0)
+  const scale = Math.min(w / (2 * HALF_WIDTH), h / 10.6)
+  const distance = 22 + Math.max(0, h - 360) / 30
+  const depth = 6
+  const rearScale = (scale * distance) / (distance + depth)
+  // Reserve a visible front-to-back run for the rails, measured in pixels.
+  const railDrop = Math.min(45, h * 0.135)
+  const railY = FLOOR + (h - 12 - railDrop) / scale
+  const eyeY = railY + railDrop / (scale - rearScale)
+  camera.position.set(0, eyeY, distance + 3)
   camera.updateMatrixWorld()
-  const top = new T.Vector3(0, railY + 0.32, -2.6).applyMatrix4(camera.matrixWorldInverse)
-  const bottom = new T.Vector3(0, FLOOR - 0.12, 3.1).applyMatrix4(camera.matrixWorldInverse)
-  const above = -top.y / top.z
-  const below = bottom.y / bottom.z
   camera.near = 4
-  camera.far = distance + center + 6
-  camera.fov = T.MathUtils.radToDeg(2 * Math.atan((above + below) / 2))
-  camera.setViewOffset(w, h, 0, h * (0.5 - above / (above + below)), w, h)
-  return { railY, headY: railY - 1.4 }
+  camera.far = distance + depth + 2
+  camera.fov = T.MathUtils.radToDeg(2 * Math.atan(h / (2 * distance * scale)))
+  camera.setViewOffset(w, h, 0, (eyeY - FLOOR) * scale - h / 2 + 4, w, h)
+  return { railY, headY: railY - 1.4, sideWidth: w / (2 * scale) - HALF_WIDTH }
 }
 
 export function scene(canvas) {
@@ -45,6 +45,10 @@ export function scene(canvas) {
     const layout = frameCabinet(camera, w, h)
     extension = layout.headY - TOP
     tracks.position.y = rail.position.y = layout.railY
+    for (const panel of panels) {
+      panel.visible = layout.sideWidth > 0
+      panel.scale.x = layout.sideWidth
+    }
     quad.material.uniforms.clip.value.set(camera.near, camera.far)
   }
   const light = new T.DirectionalLight(0xfff1df, 2.65)
@@ -64,19 +68,39 @@ export function scene(canvas) {
   const tracks = new T.Group()
   const rail = new T.Group()
   world.add(tracks, rail)
-  box(0, 0, 0, 9.8, 0.1, 0.14, 0x9093b8, rail)
+  const trackX = HALF_WIDTH - 0.1
+  box(0, 0, 0, 2 * trackX, 0.1, 0.14, 0x9093b8, rail)
   for (const side of [-1, 1]) {
-    const x = side * 4.85
-    box(x, 0, 0, 0.2, 0.16, 5, 0x939fc2, tracks)
-    for (const z of [-2.5, 2.5]) box(x, 0, z, 0.26, 0.23, 0.13, 0x53587d, tracks)
+    const x = side * trackX
+    box(x, 0, 0, 0.2, 0.16, 6, 0x939fc2, tracks)
+    for (const z of [-3, 3]) box(x, 0, z, 0.26, 0.23, 0.13, 0x53587d, tracks)
     box(x, 0, 0, 0.32, 0.28, 0.45, 0xffb547, rail)
     box(x, 0, 0.23, 0.16, 0.12, 0.04, 0xffefbe, rail)
   }
+  // On wide screens, carry the rail mounts and the prize bed all the
+  // way to the casing without stretching the toys or the playable area.
+  const panels = []
+  for (const side of [-1, 1]) {
+    for (const parent of [world, tracks]) {
+      const panel = new T.Group()
+      panel.position.x = side * HALF_WIDTH
+      parent.add(panel)
+      panels.push(panel)
+      if (parent === tracks) {
+        box(side / 2, 0, 2.95, 1, 0.18, 0.16, 0x53587d, panel)
+        box(side / 2, 0.1, 2.95, 1, 0.04, 0.16, 0xb3badd, panel)
+      } else {
+        box(side / 2, -0.37, 2.92, 1, 1.58, 0.16, 0x2c2554, panel)
+        box(side / 2, 0.38, 2.96, 1, 0.09, 0.14, 0xffb547, panel)
+        box(side / 2, 0.45, 2.96, 1, 0.05, 0.14, 0xffefbe, panel)
+      }
+    }
+  }
   // Prize bed and raised chute rim
   for (const side of [-1, 1]) {
-    box(5.12 * side, 0.19 + FLOOR / 2, 0, 0.15, 0.44 - FLOOR, 6, 0x474071)
-    box(5.12 * side, 0.43, 0, 0.17, 0.08, 6, 0xffb547)
-    box(5.12 * side, 0.49, 0, 0.13, 0.06, 6, 0xffefbe)
+    box(HALF_WIDTH * side, 0.19 + FLOOR / 2, 0, 0.15, 0.44 - FLOOR, 6, 0x474071)
+    box(HALF_WIDTH * side, 0.43, 0, 0.17, 0.08, 6, 0xffb547)
+    box(HALF_WIDTH * side, 0.49, 0, 0.13, 0.06, 6, 0xffefbe)
   }
   box(0, FLOOR - 0.1, -1.05, 10.2, 0.2, 3.9, 0x4585a9)
   box(1.1, FLOOR - 0.1, 1.95, 8, 0.2, 2.1, 0x4585a9)
@@ -119,12 +143,9 @@ export function scene(canvas) {
   function aim(point, headY) {
     guide.clearRect(0, 0, w, h)
     if (!point) return
-    // A vertical drop projects at an angle away from the center of the glass.
     const { x, y, z } = point
     const { x: px, y: py } = project(x, y, z)
-    const tip = project(x, headY - 1.2, z)
-    const dx = tip.x - px
-    const dy = tip.y - py
+    const tipY = project(x, headY - 1.2, z).y
     for (const [color, pad] of [
       ['#26143a', 1],
       [point.prize ? '#fff760' : '#ffffff', 0],
@@ -133,7 +154,7 @@ export function scene(canvas) {
       function dot(x, y, size) {
         guide.fillRect(x - pad, y - pad, size + pad * 2, size + pad * 2)
       }
-      for (let i = -14; i > dy; i -= 7) dot(px + Math.round((dx * i) / dy), py + i, 2)
+      for (let i = py - 14; i > tipY; i -= 7) dot(px, i, 2)
       for (let i = 0; i < 120; i++) {
         if (i % 30 < 4) continue
         const a = (i * Math.PI) / 60

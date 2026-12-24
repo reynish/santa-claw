@@ -15,6 +15,7 @@ const HOME_X = -3.95,
   HOME_Z = 1.95
 export const TOP = 4.65
 const SPEED = 2.6
+const BACK_Z = -2.16
 export const FLOOR = -1
 export const REFILL_BELOW = 0.85
 const REACH = 0.36 // as a fraction of toy size
@@ -22,8 +23,8 @@ const GRIP_HEIGHT = 0.65
 const CLAW_CLEARANCE = 0.55
 // The lower boxes support a second tier, leaving the front row and chute visible.
 const upperRows = [
-  ['gift', 'bear', 'gift', 'penguin', 'gift', 'bear', 'gift'],
-  ['gift', 'ball', 'gift', 'gift', 'gift', 'penguin'],
+  ['gift', 'bear', 'gift', 'gift', 'gift', 'bear', 'gift'],
+  ['gift', 'ball', 'gift', 'penguin', 'gift', 'penguin'],
   ['gift', 'ball', 'gift', 'bear', 'gift'],
 ]
 const XZ = (body, x, z) => Math.hypot(body.position.x - x, body.position.z - z)
@@ -116,7 +117,7 @@ export class Game {
       const left = row < 2 ? -4.21 : -2.15
       for (let col = 0; col < count; col++) {
         const x = left + ((4.23 - left) * col) / (count - 1)
-        const z = row * 1.44 - 2.16
+        const z = BACK_Z + row * 1.44
         this.slots.push({ x, z })
         this.spawn(x, FLOOR + 0.55, z, 'gift')
         const kind = row < 2 ? 'gift' : front[(col + row * 2) % front.length]
@@ -126,10 +127,10 @@ export class Game {
     for (let i = 0; i < 20; i++) world.step(STEP)
     upperRows.forEach((row, i) => {
       const left = [-4.21, -4.21, -2.15][i]
-      row.forEach((kind, j) => this.spawn(left + j * 1.405, 2, i * 1.44 - 2.16, kind))
+      row.forEach((kind, j) => this.spawn(left + j * 1.405, 2, BACK_Z + i * 1.44, kind))
     })
     for (let i = 0; i < 24; i++) world.step(STEP)
-    this.spawn(0, 2.85, -0.72, 'star')
+    this.spawn(0, 2.85, BACK_Z, 'star')
     for (let i = 0; i < 24; i++) world.step(STEP)
     this.capacity = this.prizes.length
     this.removed = []
@@ -192,6 +193,14 @@ export class Game {
         return { x, z, top }
       })
       .sort((a, b) => a.top - b.top)
+    // Reserve the same full-depth drop for the bonus on subsequent fills.
+    const bonus = this.removed.indexOf('star')
+    if (bonus !== -1) {
+      const slot = spaces.findIndex(({ x, z }) => z === BACK_Z && Math.abs(x) < 0.1)
+      const [center] = spaces.splice(slot, 1)
+      this.removed.splice(bonus, 1)
+      this.spawn(0, Math.max(3.2, center.top + 1.5), BACK_Z, 'star')
+    }
     for (const space of spaces) {
       if (!this.removed.length) break
       this.spawn(space.x, Math.max(3.2, space.top + 1.5), space.z, this.removed.pop())
@@ -306,7 +315,7 @@ export class Game {
     this.elapsed += STEP
     switch (this.phase) {
       case 'back':
-        if (this.holding) c.anchorZ = Math.max(-2.19, c.anchorZ - SPEED * STEP)
+        if (this.holding) c.anchorZ = Math.max(BACK_Z, c.anchorZ - SPEED * STEP)
         break
       case 'right':
         if (this.holding) c.anchorX = Math.min(4.2, c.anchorX + SPEED * STEP)
