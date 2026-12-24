@@ -32,7 +32,7 @@ const random = (min, max) => min + Math.random() * (max - min)
 
 // Two rigid segments rotate together about a hinge on the claw head.
 function makeArm(material, angle) {
-  const arm = new Body({ type: Body.KINEMATIC, material })
+  const arm = new Body({ type: Body.KINEMATIC, allowSleep: false, material })
   const yaw = new Quaternion().setFromEuler(0, angle, 0)
   function segment(ax, ay, bx, by) {
     const length = Math.hypot(bx - ax, by - ay)
@@ -74,8 +74,8 @@ export class Game {
     // Soft contacts prevent motor-driven arms from ejecting pinned toys.
     world.addContactMaterial(
       new ContactMaterial(this.toy, metal, {
-        friction: 0.28,
-        contactEquationStiffness: 340,
+        friction: 0.12,
+        contactEquationStiffness: 100,
         contactEquationRelaxation: 3,
       }),
     )
@@ -96,7 +96,12 @@ export class Game {
       wall(0, 2.5, 3.25 * sign, 10, 8, 0.5)
     }
     this.claw = { x: HOME_X, y: TOP, z: HOME_Z, anchorX: HOME_X, anchorZ: HOME_Z, open: 1 }
-    this.head = new Body({ type: Body.KINEMATIC, position: new Vec3(HOME_X, TOP, HOME_Z) })
+    // A sleeping kinematic body ignores motor velocity until a constraint wakes it.
+    this.head = new Body({
+      type: Body.KINEMATIC,
+      allowSleep: false,
+      position: new Vec3(HOME_X, TOP, HOME_Z),
+    })
     world.addBody(this.head)
     this.arms = [0, 1, 2].map((i) => makeArm(metal, (i * 2 * Math.PI) / 3 - Math.PI / 6))
     for (const { arm, pose } of this.arms) {
@@ -129,7 +134,7 @@ export class Game {
     this.capacity = this.prizes.length
     this.removed = []
     this.remaining = this.vx = this.vz = 0
-    this.grip = this.target = null
+    this.grip = this.target = this.aimed = null
     this.holding = false
     this.transition('back')
   }
@@ -197,7 +202,7 @@ export class Game {
   park() {
     this.holding = false
     if (this.grip) this.detach()
-    this.target = null
+    this.target = this.aimed = null
     this.vx = this.vz = 0
     Object.assign(this.claw, { x: HOME_X, y: TOP, z: HOME_Z, anchorX: HOME_X, anchorZ: HOME_Z, open: 1 })
     this.head.position.set(HOME_X, TOP, HOME_Z)
@@ -222,19 +227,27 @@ export class Game {
     this.onEvent('stop')
     if (this.phase === 'back') this.transition('right')
     else {
+      this.aimed = this.aim().prize
       this.transition('drop')
       this.onEvent('drop')
     }
   }
 
-  // The motors move the suspension point. The head lags and overshoots it.
+  // Guide the head straight down the selected column. Let the cable
+  // swing again during the trip back to the chute.
   swing() {
     const c = this.claw
-    const stiffness = 72 / (6.4 - c.y)
-    this.vx += ((c.anchorX - c.x) * stiffness - this.vx * 7) * STEP
-    this.vz += ((c.anchorZ - c.z) * stiffness - this.vz * 7) * STEP
-    c.x += this.vx * STEP
-    c.z += this.vz * STEP
+    if (['return', 'open', 'result'].includes(this.phase)) {
+      const stiffness = 72 / (6.4 - c.y)
+      this.vx += ((c.anchorX - c.x) * stiffness - this.vx * 7) * STEP
+      this.vz += ((c.anchorZ - c.z) * stiffness - this.vz * 7) * STEP
+      c.x += this.vx * STEP
+      c.z += this.vz * STEP
+    } else {
+      this.vx = this.vz = 0
+      c.x = c.anchorX
+      c.z = c.anchorZ
+    }
     const head = this.head
     head.velocity.set(
       (c.x - head.position.x) / STEP,
@@ -242,35 +255,41 @@ export class Game {
       (c.z - head.position.z) / STEP,
     )
     for (const { arm, pose } of this.arms) {
-      // Release contact once spread, so a box corner can't wedge in the hub.
-      arm.collisionResponse = this.phase !== 'result' && !(this.phase === 'open' && c.open > 0.85)
+      // The pile stops the descent. Apply finger pressure as they close
+      // so the downward motor can't knock the preview out of the grip.
+      arm.collisionResponse = this.phase === 'grab'
       pose(head, c.open)
     }
   }
 
-  close() {
-    const c = this.claw
-    // Judge aim at the yellow ring, even while the cable is swinging.
-    let closest = Infinity
-    for (const prize of this.prizes) {
-      const distance = XZ(prize.body, c.anchorX, c.anchorZ)
-      if (
-        distance < closest &&
-        distance < prize.size * REACH &&
-        Math.abs(c.y - prize.body.position.y - GRIP_HEIGHT) < 0.35
-      ) {
-        this.target = prize
-        closest = distance
+  // The guide and grip use the same point in the hopper. The open
+  // fingers can hit a stack even when no toy is within gripping range.
+  aim() {
+    const { x, z } = this.claw
+    const y = Math.max(FLOOR + 1.1 - GRIP_HEIGHT, this.surface(x, z))
+    let prize = null
+    let distance = Infinity
+    for (const p of this.prizes) {
+      const d = XZ(p.body, x, z)
+      if (d < distance && d < p.size * REACH && Math.abs(y - p.body.position.y) < 0.35) {
+        prize = p
+        distance = d
       }
     }
-    if (!this.target) return
+    if (this.phase === 'drop' && prize !== this.aimed) prize = null
+    return { x, y, z, prize, distance }
+  }
+
+  close({ prize, distance }) {
+    if (!prize) return
+    this.target = prize
     // Pin a point above the center of mass to allow dangling and tumbling.
     // A glancing grip exerts less force than the toy's weight and slips.
     const { body, size } = this.target
     const offset = 0.22
     const pivot = body.vectorToLocalFrame(new Vec3(0, offset, 0))
     const hook = new Vec3(0, offset - GRIP_HEIGHT, 0)
-    const force = clamp(18 + (0.29 * size - closest) * 180, 3, 80)
+    const force = clamp(18 + (0.29 * size - distance) * 180, 3, 80)
     body.wakeUp()
     this.grip = new PointToPointConstraint(this.head, hook, body, pivot, force)
     this.world.addConstraint(this.grip)
@@ -293,11 +312,13 @@ export class Game {
         if (this.holding) c.anchorX = Math.min(4.2, c.anchorX + SPEED * STEP)
         break
       case 'drop': {
-        const stop = Math.max(FLOOR + 1.1, this.surface(c.anchorX, c.anchorZ) + GRIP_HEIGHT)
+        const aim = this.aim()
+        const stop = aim.y + GRIP_HEIGHT
         c.y = Math.max(stop, c.y - 6.2 * STEP)
         if (c.y <= stop) {
           this.transition('grab')
-          this.close()
+          this.close(aim)
+          this.aimed = null
           this.onEvent('grab')
         }
         break

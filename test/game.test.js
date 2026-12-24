@@ -26,6 +26,56 @@ test('two holds travel on separate axes and ignore input during the drop', () =>
   assert.equal(game.holding, false)
 })
 
+test('after idling, a full back hold and right hold put the physical claw over the preview', (t) => {
+  t.mock.method(Math, 'random', () => 0.5)
+  const game = new Game()
+  run(game, 120)
+  function stepAndCheck() {
+    game.step()
+    const { x, y, z } = game.claw
+    const head = game.head.position
+    assert.ok(Math.hypot(head.x - x, head.y - y, head.z - z) < 1e-6)
+    for (const { arm } of game.arms) {
+      assert.ok(Math.abs(arm.position.distanceTo(head) - 0.19) < 1e-6)
+    }
+  }
+  game.press()
+  for (let i = 0; i < 120; i++) stepAndCheck()
+  game.release()
+  const back = game.claw.z
+  assert.ok(back < -2)
+  game.press()
+  for (let i = 0; i < 91; i++) {
+    stepAndCheck()
+    assert.equal(game.claw.z, back)
+  }
+  const preview = game.aim()
+  assert.equal(preview.prize?.kind, 'penguin')
+  assert.ok(preview.prize.body.position.z < -2)
+  game.release()
+  for (let i = 0; i < 60 && game.phase === 'drop'; i++) {
+    stepAndCheck()
+    assert.equal(game.claw.x, preview.x)
+    assert.equal(game.claw.z, preview.z)
+  }
+  assert.equal(game.phase, 'grab')
+  assert.equal(game.target?.id, preview.prize.id)
+  assert.ok(game.target.body.position.distanceTo(game.head.position) < 0.8)
+})
+
+test('a different toy moving into the drop path cannot replace the preview', (t) => {
+  const { game } = drop(t, 120, 91)
+  const preview = game.aim().prize
+  const front = game.prizes.find((p) => p.body.position.z > 2 && p.body.position.y > 0)
+  const original = front.body.position.clone()
+  front.body.position.copy(preview.body.position)
+  preview.body.position.copy(original)
+  assert.equal(game.aim().prize, null)
+  for (let i = 0; i < 60 && game.phase === 'drop'; i++) game.step()
+  assert.equal(game.phase, 'grab')
+  assert.equal(game.target, null)
+})
+
 test('an empty drop returns home and starts a new round', () => {
   const events = []
   const game = new Game((e) => events.push(e))

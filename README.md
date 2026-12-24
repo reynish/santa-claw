@@ -2,7 +2,7 @@
 
 [Play Santa Claw](https://reynish.github.io/santa-claw/)
 
-Your first hold starts the 60-second clock. Hold the joystick or space bar to move back. Release when the yellow ring reaches your row. Hold again to move right, then release to drop the claw. Aim for the center of a prize to keep it from slipping. The last drop counts if you release it before zero.
+Your first hold starts the 60-second clock. Hold the joystick or space bar to move back. Release when the ring reaches your row. Hold again to move right. The ring turns yellow when a toy is within reach. Release to drop the claw. Aim for the center of a prize to keep it from slipping. The last drop counts if you release it before zero.
 
 The hopper holds 71 toys. Bring the sparkling gold star gift back to the chute for five points. Other prizes earn one point each. The pile carries over between rounds until fewer than 85% remain, then the machine restocks in a batch.
 

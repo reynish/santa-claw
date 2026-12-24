@@ -11,10 +11,11 @@ export function scene(canvas) {
   let w = 336,
     h = 264,
     extension = 0
-  const scale = 33
+  const scale = 30.5
   const world = new T.Scene()
   const camera = new T.OrthographicCamera(-5, 5, 4, -4, 0.1, 35)
-  const angle = 0.375
+  // Separate rows in the camera view even when the next stack is taller.
+  const angle = 0.9
   const sin = Math.sin(angle),
     cos = Math.cos(angle)
   const railHeight = 10
@@ -28,11 +29,12 @@ export function scene(canvas) {
     extension = (h - 276) / (scale * cos)
     camera.left = -w / (2 * scale)
     camera.right = -camera.left
-    camera.bottom = -1.05 + FLOOR * cos
+    camera.bottom = FLOOR * cos - 3.15 * sin
     camera.top = h / scale + camera.bottom
     camera.position.set(0, 20 * sin, 20 * cos)
     camera.lookAt(0, 0, 0)
     camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
     rail.scale.x = w / scale
     rail.position.y = (camera.top - 4 / scale) / cos
   }
@@ -83,28 +85,28 @@ export function scene(canvas) {
     dir = new T.Vector3()
   // Keep the aiming guide legible even when another prize hides the target.
   const guide = document.getElementById('guide-ring').getContext('2d')
-  function aim(game, headY) {
-    const c = game.claw
+  const projected = new T.Vector3()
+  function aim(point, headY) {
     guide.clearRect(0, 0, w, h)
-    if (game.phase !== 'right' && !game.holding) return
-    const level = Math.max(FLOOR + 0.66, game.surface(c.anchorX, c.anchorZ))
-    const px = Math.round(w / 2 + c.anchorX * scale)
-    const py = Math.round(h - (level * cos - c.anchorZ * sin - camera.bottom) * scale)
+    if (!point) return
+    projected.copy(point).project(camera)
+    const px = Math.round(((1 + projected.x) * w) / 2)
+    const py = Math.round(((1 - projected.y) * h) / 2)
     for (const [color, pad] of [
       ['#26143a', 1],
-      ['#fff760', 0],
+      [point.prize ? '#fff760' : '#ffffff', 0],
     ]) {
       guide.fillStyle = color
       function dot(x, y, size) {
         guide.fillRect(px + x - pad, py + y - pad, size + pad * 2, size + pad * 2)
       }
-      for (let i = -14; i > (level - headY + 1.2) * cos * scale; i -= 7) dot(0, i, 2)
+      for (let i = -14; i > (point.y - headY + 1.2) * cos * scale; i -= 7) dot(0, i, 2)
       for (let i = 0; i < 120; i++) {
         const a = (i * Math.PI) / 60
         if (i % 30 < 4) continue
-        dot(Math.round(Math.cos(a) * 20), Math.round(Math.sin(a) * 8), 2)
+        dot(Math.round(Math.cos(a) * 14), Math.round(Math.sin(a) * 14 * sin), 2)
       }
-      dot(-1, -1, 4)
+      dot(-1, -1, 2)
     }
   }
 
@@ -148,7 +150,7 @@ export function scene(canvas) {
       vec4 clawColor=outlined(clawImage,clawDepth,clawZ);
       if(clawColor.a>.5){
         // Show the obstructed parts translucently so the pile still reads in front.
-        float opacity=clawZ>sceneZ && clawZ<1. ? .86 : 1.;
+        float opacity=clawZ>sceneZ && clawZ<1. ? .74 : 1.;
         color=mix(color,clawColor,opacity);
       }
       if(color.a<.5) {
@@ -167,6 +169,8 @@ export function scene(canvas) {
 
   function render(game, t, result) {
     const c = game.claw
+    const aiming = game.holding || game.phase === 'right' || game.phase === 'drop'
+    const point = aiming ? game.aim() : null
     const lift = extension * T.MathUtils.smoothstep(c.y, 3.32, 4.65) * 0.75
     for (const [p, { model, spot }] of toys) {
       if (!game.prizes.includes(p)) {
@@ -182,8 +186,9 @@ export function scene(canvas) {
         toys.set(p, { model, spot })
       }
       const { model, spot } = toys.get(p)
-      // Render the held prize with the claw so it hides the rear finger.
-      model.layers.set(p === game.target && game.grip ? clawLayer : 0)
+      // Reveal the actual candidate behind foreground toys from aim through pickup.
+      const highlighted = p === point?.prize || (p === game.target && game.grip)
+      model.layers.set(highlighted ? clawLayer : 0)
       model.position.copy(p.body.position)
       // The held toy follows the extra cable travel, then falls into the chute.
       if (p === game.target) {
@@ -205,9 +210,9 @@ export function scene(canvas) {
     cable.position.addScaledVector(dir, 0.5)
     cable.scale.y = dir.length()
     cable.quaternion.setFromUnitVectors(up, dir.normalize())
-    aim(game, headY)
+    aim(point, headY)
     const bonus = game.prizes.find((p) => p.kind === 'star')
-    const point = toys.get(bonus)?.model.position.clone().project(camera)
+    const sparkle = toys.get(bonus)?.model.position.clone().project(camera)
     wall.render(renderer, c, t, result)
     renderer.setRenderTarget(target)
     renderer.render(world, camera)
@@ -217,7 +222,7 @@ export function scene(canvas) {
     camera.layers.set(0)
     renderer.setRenderTarget(null)
     renderer.render(post, camera)
-    return point && { x: ((1 + point.x) * w) / 2, y: ((1 - point.y) * h) / 2 }
+    return sparkle && { x: ((1 + sparkle.x) * w) / 2, y: ((1 - sparkle.y) * h) / 2 }
   }
   return { resize, render }
 }
