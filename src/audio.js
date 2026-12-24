@@ -134,7 +134,7 @@ export class AudioEngine {
   }
 
   play(event, points) {
-    const clip = event === 'win' || event === 'fail' ? this.reaction(event, points) : null
+    const clip = event === 'win' || event === 'fail' ? this.reaction(event) : null
     if (!this.context || !this.enabled || document.hidden) return clip?.text
     const now = this.context.currentTime
     if (event !== 'click' && event !== 'tick') this.stopMotor()

@@ -2,25 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { santaReactions, slotSeconds } from '../src/santa.js'
 
-test('Santa cycles through every appropriate clip without immediate repeats', () => {
+test('Santa alternates two reprimands across wins and uses one Christmas greeting', () => {
   const draw = santaReactions()
-  for (const [event, points, first, count] of [
-    ['win', 1, 0, 4],
-    ['win', 5, 4, 2],
-    ['fail', 0, 6, 6],
-  ]) {
-    let previous
-    for (let cycle = 0; cycle < 5; cycle++) {
-      const captions = new Set()
-      for (let i = 0; i < count; i++) {
-        const clip = draw(event, points)
-        assert.notEqual(clip.text, previous)
-        assert.ok(clip.offset >= first * slotSeconds && clip.offset < (first + count) * slotSeconds)
-        assert.equal(clip.text.includes('points'), points === 5)
-        captions.add(clip.text)
-        previous = clip.text
-      }
-      assert.equal(captions.size, count)
-    }
-  }
+  const win = { text: 'Ho ho ho, Merry Christmas!', offset: 0 }
+  const naughty = { text: 'You must have been naughty this year.', offset: slotSeconds }
+  const coal = { text: "Looks like it's coal for you.", offset: 2 * slotSeconds }
+  assert.deepEqual(draw('fail'), naughty)
+  assert.deepEqual(draw('win'), win)
+  assert.deepEqual(draw('win'), win)
+  assert.deepEqual(draw('fail'), coal)
+  assert.deepEqual(draw('fail'), naughty)
 })
