@@ -1,17 +1,39 @@
 import * as T from 'three'
+import { display } from './display.js'
 import { toon } from './materials.js'
 import { makeClaw, makePrize } from './models.js'
 
 export function scene(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: false })
-  const w = 336,
-    h = 264
-  renderer.setSize(w, h, false)
+
+  const wall = display()
+  let w = 336,
+    h = 264,
+    extension = 0
+  const scale = 33
   const world = new T.Scene()
-  const camera = new T.OrthographicCamera(-5.06, 5.06, 3.976, -3.976, 0.1, 35)
+  const camera = new T.OrthographicCamera(-5, 5, 4, -4, 0.1, 35)
   const angle = 0.375
-  camera.position.set(0, 3.1 + 20 * Math.sin(angle), 20 * Math.cos(angle))
-  camera.lookAt(0, 3.1, 0)
+  const sin = Math.sin(angle),
+    cos = Math.cos(angle)
+  const railHeight = 10
+  function resize(width, height) {
+    w = width
+    h = height
+    renderer.setSize(w, h, false)
+    target.setSize(w, h)
+    wall.resize(w, h)
+    extension = (h - 246) / (scale * cos)
+    camera.left = -w / (2 * scale)
+    camera.right = -camera.left
+    camera.bottom = -1.05
+    camera.top = h / scale + camera.bottom
+    camera.position.set(0, 20 * sin, 20 * cos)
+    camera.lookAt(0, 0, 0)
+    camera.updateProjectionMatrix()
+    rail.scale.x = w / scale
+    rail.position.y = (camera.top - 4 / scale) / cos
+  }
   const light = new T.DirectionalLight(0xfff1df, 2.65)
   light.position.set(-4, 9, 5)
   world.add(light, new T.AmbientLight(0xa69eff, 1.85))
@@ -24,6 +46,12 @@ export function scene(canvas) {
     return mesh
   }
   // Prize bed and raised chute rim
+  const rail = box(0, 0, 0, 1, 0.12, 0.15, 0x9093b8)
+  for (const side of [-1, 1]) {
+    box(5.12 * side, 0.19, 0, 0.15, 0.44, 6, 0x474071)
+    box(5.12 * side, 0.43, 0, 0.17, 0.08, 6, 0xffb547)
+    box(5.12 * side, 0.49, 0, 0.13, 0.06, 6, 0xffefbe)
+  }
   box(0, -0.1, -1.05, 10.2, 0.2, 3.9, 0x4585a9)
   box(1.1, -0.1, 1.95, 8, 0.2, 2.1, 0x4585a9)
   box(-3.95, -0.42, 1.95, 2.2, 0.2, 2.1, 0x13122a)
@@ -45,15 +73,13 @@ export function scene(canvas) {
     dir = new T.Vector3()
   // Keep the aiming guide legible even when another prize hides the target.
   const guide = document.getElementById('guide-ring').getContext('2d')
-  function aim(game) {
+  function aim(game, headY) {
     const c = game.claw
     guide.clearRect(0, 0, w, h)
     if (game.phase !== 'right' && !game.holding) return
     const level = Math.max(0.66, game.surface(c.anchorX, c.anchorZ))
-    const px = Math.round(w / 2 + (c.anchorX * w) / 10.12)
-    const py = Math.round(
-      h / 2 + (((3.1 - level) * Math.cos(angle) + c.anchorZ * Math.sin(angle)) * w) / 10.12,
-    )
+    const px = Math.round(w / 2 + c.anchorX * scale)
+    const py = Math.round(h - (level * cos - c.anchorZ * sin - camera.bottom) * scale)
     for (const [color, pad] of [
       ['#26143a', 1],
       ['#fff760', 0],
@@ -62,7 +88,7 @@ export function scene(canvas) {
       function dot(x, y, size) {
         guide.fillRect(px + x - pad, py + y - pad, size + pad * 2, size + pad * 2)
       }
-      for (let i = -14; i > ((level - 3.45) * Math.cos(angle) * w) / 10.12; i -= 7) dot(0, i, 2)
+      for (let i = -14; i > (level - headY + 1.2) * cos * scale; i -= 7) dot(0, i, 2)
       for (let i = 0; i < 120; i++) {
         const a = (i * Math.PI) / 60
         if (i % 30 < 4) continue
@@ -82,17 +108,28 @@ export function scene(canvas) {
   const quad = new T.Mesh(
     new T.PlaneGeometry(2, 2),
     new T.ShaderMaterial({
-      uniforms: { image: { value: target.texture }, depthMap: { value: target.depthTexture } },
+      uniforms: {
+        led: { value: wall.texture },
+        image: { value: target.texture },
+        depthMap: { value: target.depthTexture },
+      },
       vertexShader: `varying vec2 v;
       void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-      fragmentShader: `uniform sampler2D image,depthMap;
+      fragmentShader: `uniform sampler2D image,depthMap,led;
     varying vec2 v;
     void main(){
-      vec2 dx=vec2(1./336.,0.),dy=vec2(0.,1./264.);
+      vec2 pixel=1./vec2(textureSize(image,0));
+      vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
       float nearD=min(min(texture2D(depthMap,v+dx).x,texture2D(depthMap,v-dx).x),
                       min(texture2D(depthMap,v+dy).x,texture2D(depthMap,v-dy).x));
       vec4 color=texture2D(image,v);
       if(texture2D(depthMap,v).x-nearD>.005) color=vec4(.002,.001,.009,1.);
+      if(color.a<.5) {
+        vec2 cell=mod(floor(gl_FragCoord.xy),2.);
+        vec3 back=texture2D(led,v).rgb;
+        float mask=cell.x+cell.y==0.?1.12:(cell.x+cell.y==1.?.57:.09);
+        color=vec4(back*mask+vec3(.003,.001,.012),1.);
+      }
       gl_FragColor=color;
       #include <colorspace_fragment>
     }`,
@@ -101,7 +138,9 @@ export function scene(canvas) {
   quad.frustumCulled = false
   post.add(quad)
 
-  return (game) => {
+  function render(game, t, result) {
+    const c = game.claw
+    const lift = extension * T.MathUtils.smoothstep(c.y, 3.32, 4.65) * 0.75
     for (const [p, { model, spot }] of toys) {
       if (!game.prizes.includes(p)) {
         world.remove(model, spot)
@@ -117,27 +156,35 @@ export function scene(canvas) {
       }
       const { model, spot } = toys.get(p)
       model.position.copy(p.body.position)
+      // The held toy follows the extra cable travel, then falls into the chute.
+      if (p === game.target) {
+        const released = !game.grip
+        model.position.y += lift * (released ? T.MathUtils.smoothstep(model.position.y, 1, 3.85) : 1)
+      }
       model.quaternion.copy(p.body.quaternion)
       spot.position.set(model.position.x, 0.01, model.position.z)
       spot.scale.setScalar(p.size)
       spot.visible = model.position.y < 1.6 && model.position.y > 0
     }
-    const c = game.claw
-    claw.position.set(c.x, c.y, c.z)
+    // In portrait the longer cable pays out extra slack before the grab.
+    const headY = c.y + lift
+    claw.position.set(c.x, headY, c.z)
     claw.userData.setOpen(c.open)
-    cart.position.set(c.anchorX, 7.13 + c.anchorZ * Math.tan(angle), c.anchorZ)
-    cable.position.set(c.x, c.y + 0.56, c.z)
+    cart.position.set(c.anchorX, (camera.top - railHeight / scale + c.anchorZ * sin) / cos, c.anchorZ)
+    cable.position.set(c.x, headY + 0.56, c.z)
     dir.subVectors(cart.position, cable.position)
     cable.position.addScaledVector(dir, 0.5)
     cable.scale.y = dir.length()
     cable.quaternion.setFromUnitVectors(up, dir.normalize())
-    aim(game)
+    aim(game, headY)
     const bonus = game.prizes.find((p) => p.kind === 'star')
     const point = toys.get(bonus).model.position.clone().project(camera)
+    wall.render(renderer, c, t, result)
     renderer.setRenderTarget(target)
     renderer.render(world, camera)
     renderer.setRenderTarget(null)
     renderer.render(post, camera)
-    return { x: 24 + ((1 + point.x) * w) / 2, y: 72 + ((1 - point.y) * h) / 2 }
+    return { x: ((1 + point.x) * w) / 2, y: ((1 - point.y) * h) / 2 }
   }
+  return { resize, render }
 }

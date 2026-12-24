@@ -1,7 +1,5 @@
 import './style.css'
-import { winter } from './pixel.js'
-import { cabinet, stick } from './cabinet.js'
-import { interior, santa } from './display.js'
+import { cabinet, stick, marquee } from './cabinet.js'
 import { scene } from './scene.js'
 import { AudioEngine } from './audio.js'
 import { Game } from './game.js'
@@ -11,12 +9,6 @@ const $ = (id) => document.getElementById(id)
 const play = $('play'),
   sound = $('sound'),
   dialog = document.querySelector('dialog')
-let snow = winter($('sky'))
-window.addEventListener('resize', () => {
-  snow = winter($('sky'))
-})
-cabinet($('frame'))
-interior($('inside'))
 if (!$('game').getContext('webgl2', { alpha: true, antialias: false })) {
   $('result').hidden = false
   $('result').textContent =
@@ -24,18 +16,18 @@ if (!$('game').getContext('webgl2', { alpha: true, antialias: false })) {
   play.disabled = true
   throw new Error('WebGL 2 unavailable')
 }
-const render = scene($('game'))
+const stage = scene($('game'))
 const celebrate = effects($('effects'))
 const audio = new AudioEngine()
 let score = 0,
   points = 0,
-  bonus,
   result = '',
   input = null
 const game = new Game((event, prize) => {
   audio.play(event, prize?.points)
   if (event === 'win' || event === 'fail') {
     result = event
+    $('window').classList.toggle('celebrating', event === 'win')
     points = prize?.points ?? 0
     score += points
     $('count').textContent = String(score).padStart(2, '0')
@@ -44,6 +36,7 @@ const game = new Game((event, prize) => {
     $('result').hidden = false
   } else if (event === 'ready') {
     result = ''
+    $('window').classList.remove('celebrating')
     $('result').hidden = true
   }
 })
@@ -129,28 +122,48 @@ function controls() {
   play.setAttribute('aria-label', $('verb').textContent + ' ' + label)
   stick($('stick'), game.holding ? game.phase : null)
 }
-let last = performance.now(),
-  lastSnow = -Infinity,
-  wasIdle = false
+
+function draw(now) {
+  controls()
+  const bonus = stage.render(game, now / 1000, result)
+  celebrate(now / 1000, bonus, game, result, points)
+}
+function layout() {
+  const { clientWidth: width, clientHeight: height } = $('window')
+  const unit = Math.min(width / 336, height / 246)
+  if (!unit) return
+  const w = 2 * Math.round(width / unit / 2)
+  const h = 2 * Math.round(height / unit / 2)
+  for (const layer of [$('effects'), $('guide-ring')]) {
+    layer.width = w
+    layer.height = h
+  }
+  stage.resize(w, h)
+  for (const layer of [$('logo'), $('frame'), $('stick')]) {
+    layer.width = Math.max(
+      384,
+      Math.round((layer.clientWidth * layer.height) / Math.max(1, layer.clientHeight)),
+    )
+  }
+  marquee($('logo'))
+  cabinet($('frame'))
+  previous = ''
+  if (last === undefined) requestAnimationFrame(frame)
+  last = performance.now()
+  draw(last)
+}
+new ResizeObserver(layout).observe($('window'))
+let last,
+  lastDraw = -Infinity
 function frame(now) {
   if (!dialog.open) {
-    game.update((now - last) / 1000)
-    controls()
-    const idle =
-      game.phase === 'back' &&
-      !game.holding &&
-      game.elapsed > 1 &&
-      game.prizes.every((p) => p.body.sleepState === 2)
-    if (!idle || !wasIdle) bonus = render(game)
-    wasIdle = idle
-    celebrate(now / 1000, bonus, game, result, points)
-    if (now - lastSnow > 65) {
-      santa($('led'), now / 1000, result)
-      snow($('snow'), now / 1000)
-      lastSnow = now
+    game.update(Math.max(0, now - last) / 1000)
+    // The idle matrix only needs to update at the cadence of its snow and blinks.
+    if (game.holding || game.phase !== 'back' || game.elapsed < 1 || now - lastDraw >= 60) {
+      draw(now)
+      lastDraw = now
     }
   }
   last = now
   requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)

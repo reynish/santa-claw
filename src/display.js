@@ -1,102 +1,193 @@
+import * as T from 'three'
+import { toon } from './materials.js'
 import { brush, random } from './pixel.js'
-const black = '#0f0e29'
-export function interior(canvas) {
-  const { rect, panel, spark, disk } = brush(canvas)
-  const rand = random(721)
-  ;['#171438', '#1c1a4c', '#21235e', '#242b71', '#2d3b84', '#375097', '#4164a9', '#4b83bb'].forEach(
-    (c, i) => rect(0, i * 25, 336, 25, c),
-  )
-  for (let i = 0; i < 136; i++) {
-    const x = rand() * 336,
-      y = rand() * 190
-    if (i % 12 === 0) spark(x, y, '#99bdea', 2)
-    else rect(x, y, 1, 1, '#779ada')
+
+// A second orthographic scene drives the LED matrix. The face, hat and beard
+// share one pivot, so features on the far side disappear as Santa turns.
+function makeSanta() {
+  const head = new T.Group()
+  const red = 0xf42e48,
+    white = 0xfff9e8,
+    shade = 0xc1dbff,
+    skin = 0xffad74,
+    dark = 0x33162f
+  const sphere = new T.SphereGeometry(1, 20, 14)
+  function part(color, x, y, z, w, h, d, tilt = 0) {
+    const m = new T.Mesh(sphere, toon(color))
+    m.scale.set(w, h, d)
+    m.position.set(x, y, z)
+    m.rotation.z = tilt
+    head.add(m)
+    return m
   }
-  for (let i = 0; i < 19; i++) {
-    const x = rand() * 336,
-      h = 18 + rand() * 80
-    for (let j = 0; j < h; j++) {
-      const w = Math.floor(j * 0.26) + Math.floor((j % 16) * 0.33)
-      rect(x - w, 197 - h + j, w * 2 + 1, 1, i % 2 ? '#2e498b' : '#28397c')
-      if (j % 16 < 6) rect(x - w, 197 - h + j, w * 2, 1, '#5277b3')
-    }
+  part(shade, 0, -0.08, -0.16, 0.82, 0.75, 0.69)
+  part(skin, 0, 0.01, 0.05, 0.72, 0.69, 0.68)
+  part(white, 0, -0.48, 0.06, 0.74, 0.63, 0.68)
+  const eyes = [],
+    brows = []
+  for (const sign of [-1, 1]) {
+    part(skin, sign * 0.76, -0.04, 0, 0.14, 0.19, 0.14)
+    part(white, sign * 0.65, 0.11, 0.19, 0.15, 0.35, 0.27)
+    part(white, sign * 0.61, -0.34, 0.25, 0.22, 0.32, 0.32)
+    part(white, sign * 0.45, -0.69, 0.25, 0.25, 0.3, 0.31)
+    part(white, sign * 0.2, -0.91, 0.2, 0.25, 0.23, 0.26)
+    part(0xff6860, sign * 0.42, -0.14, 0.582, 0.14, 0.095, 0.05)
+    const eye = part(dark, sign * 0.251, 0.036, 0.69, 0.075, 0.107, 0.066)
+    eyes.push(eye)
+    const glint = part(white, sign * 0.251 - 0.01, 0.076, 0.751, 0.026, 0.026, 0.019)
+    eye.attach(glint)
+    brows.push(part(white, sign * 0.27, 0.228, 0.669, 0.164, 0.067, 0.061, -sign * 0.18))
+    part(shade, sign * 0.245, -0.327, 0.737, 0.304, 0.121, 0.13, -sign * 0.29)
+    part(white, sign * 0.245, -0.291, 0.764, 0.292, 0.119, 0.135, -sign * 0.29)
   }
-  // The outer edges of the back glass and the overhead gantry.
-  for (const x of [0, 328]) {
-    rect(x, 0, 8, 199, '#141338')
-    rect(x + 3, 0, 2, 199, '#4570a1')
-  }
-  rect(0, 0, 336, 14, black)
-  rect(0, 1, 336, 7, '#44507c')
-  rect(0, 2, 336, 2, '#96b9d4')
-  rect(0, 9, 336, 2, '#393051')
-  for (let x = 0; x < 336; x++) {
-    const y = 12 + Math.round(24 * Math.sin((x / 112) * Math.PI) ** 2)
-    rect(x, y, 1, 3, black)
-    if (x % 14 === 7) {
-      rect(x - 2, y, 5, 6, black)
-      panel(x - 4, y + 4, 9, 11, black)
-      panel(x - 3, y + 5, 7, 8, ['#ff5773', '#ffd83f', '#43ffce', '#69b6ff'][Math.floor(x / 14) % 4])
-      rect(x - 1, y + 6, 2, 4, '#fff8ba')
-    }
-  }
-  panel(110, 24, 116, 103, black, 4)
-  panel(112, 26, 112, 99, '#62528f', 4)
-  panel(114, 28, 108, 95, black, 3)
-  for (let j = 0; j < 30; j++)
-    for (let i = 0; i < 34; i++) rect(117 + 3 * i, 31 + 3 * j, 2, 2, '#1f193a')
-  for (const x of [0, 328]) rect(x, 192, 8, 5, '#799cca')
+  part(0xff5e52, 0, -0.161, 0.795, 0.18, 0.14, 0.15)
+  part(0xffb17b, -0.046, -0.113, 0.923, 0.064, 0.033, 0.026)
+  const mouth = part(dark, 0, -0.455, 0.721, 0.18, 0.108, 0.045)
+  const tongue = part(0xf24a5e, 0, -0.506, 0.757, 0.1, 0.047, 0.026)
+  part(red, 0, 0.52, 0, 0.77, 0.637, 0.692)
+  part(red, 0.43, 0.902, -0.04, 0.52, 0.24, 0.32, -0.38)
+  part(red, 0.879, 0.63, -0.04, 0.18, 0.38, 0.19, 0.38)
+  part(white, 1.035, 0.316, 0.025, 0.198, 0.208, 0.2)
+  part(white, 0, 0.444, 0, 0.86, 0.158, 0.793)
+  return { head, eyes, brows, mouth, tongue }
 }
 
-const face = [
-  '..........rrrrrr.........',
-  '........rrrrrrrrrr.......',
-  '......rrrrrrrrrrrrr......',
-  '.....rrrrrrrrrrrrrrr.....',
-  '....rrrrrrrrrrr..rrrr....',
-  '...rrrrrrrrrrrrr..rrr....',
-  '...rrrrrrrrrrrrrr..www...',
-  '..wwwwwwwwwwwwwwww.wwww..',
-  '..wwwwwwwwwwwwwwww.wwww..',
-  '...bbbbbbbbbbbbbb...ww...',
-  '...wwppppppppppww........',
-  '...wpppwwppwwpppw........',
-  '..wwppppppppppppww.......',
-  '..wwpppkppppkpppww.......',
-  '.wwwpppkppppkpppwww......',
-  '.wwwssppprrpppsswww......',
-  '.wwwwppwwrrwwppwwww......',
-  '.wwwwwwwwwwwwwwwwww......',
-  '.bwwwwwkkkkkkwwwwwb......',
-  '..bwwwwwkrrkwwwwwb.......',
-  '...bwwwwwwwwwwwwb........',
-  '....bwwwwwwwwwwb.........',
-  '......bwwwwwwb...........',
-  '........bbbb.............',
-]
-export function santa(canvas, t, result) {
-  const { ctx, rect, spark } = brush(canvas)
-  ctx.clearRect(0, 0, 336, 264)
-  const palette = { r: '#ff314d', b: '#85baf8', p: '#ffb475', s: '#ff565d', w: '#fffbdb' }
-  const blink = t % 4 > 0.0 && t % 4 < 0.16
-  const y = 40 + (result === 'win' ? Math.round(4 * Math.sin(t * 14)) : 0)
-  face.forEach((row, j) =>
-    [...row].forEach((key, i) => {
-      if (key === 'k' && j === 13 && (blink || result === 'win')) key = 'p'
-      if (result === 'fail' && j === 19 && i > 7 && i < 12) key = 'w'
-      if (result === 'fail' && j === 18 && (i === 7 || i === 12)) key = 'w'
-      if (palette[key]) {
-        rect(138 + i * 3, y + j * 3, 3, 3, key === 'r' ? '#761330' : '#583853')
-        rect(138 + i * 3, y + j * 3, 2, 2, palette[key])
-      }
-    }),
-  )
-  for (const [x, y] of [
-    [128, 52],
-    [204, 92],
-    [129, 103],
-    [193, 39],
-  ]) {
-    spark(x, y, result === 'fail' ? '#5eceff' : '#ffce47', Math.round(2 + 1.5 * Math.sin(t * 3 + x)))
+export function gaze(claw) {
+  // Depth changes the angle even when the carriage is parked on the left.
+  const depth = 4.15 + claw.z
+  return {
+    yaw: Math.atan2(claw.x, depth) * 0.88,
+    pitch: Math.atan2(4.53 - claw.y, Math.hypot(claw.x, depth)) * 0.7 + claw.z * 0.047,
   }
+}
+
+function drawSky(canvas) {
+  const { width: w, height: h } = canvas
+  const { rect, spark } = brush(canvas)
+  const rng = random(120)
+  const hues = ['#14123e', '#19194f', '#1e215f', '#292d78', '#393886', '#43449c', '#5a53ae', '#6e67b9']
+  hues.forEach((color, i) => rect(0, h * 0.09 * i, w, h, color))
+  for (let i = 0; i < (w * h) / 90; i++) {
+    const x = rng() * w,
+      y = rng() * h * 0.74
+    if (i % 15 === 0) spark(x, y, i % 2 ? '#ffdf7b' : '#8cecff', 1 + Math.round(rng() * 2))
+    else rect(x, y, 1, 1, i % 2 ? '#9d9fe8' : '#675db0')
+  }
+  function tree(x, y, size, near) {
+    for (let k = 0; k < 4; k++) {
+      const top = y - size + k * size * 0.176
+      const len = Math.ceil(size * (0.33 + k * 0.048))
+      for (let j = 0; j < len; j++) {
+        const r = Math.floor(j * 0.5)
+        rect(x - r, top + j, 2 * r + 1, 1, near ? '#10416a' : '#302e74')
+        if (j < len * 0.62) rect(x - r, top + j, 2 * r + 1, 1, near ? '#67bad5' : '#59599f')
+      }
+      if (near)
+        for (let i = 0; i <= k + 1; i++) {
+          const dx = (i / (k + 1) - 0.5) * len * 0.64
+          rect(
+            x + dx,
+            top + len * 0.8 - Math.abs(dx) * 0.27,
+            2,
+            2,
+            ['#ff5370', '#ffdb52', '#44faae'][i % 3],
+          )
+        }
+    }
+    if (near) spark(x, y - size, '#ffe673', 3)
+  }
+  for (let x = 0; x < w; x++) {
+    const horizon = h * (0.7 + 0.04 * Math.cos(x / 21) + 0.04 * Math.sin(x / 9))
+    rect(x, horizon, 1, h, '#4b559d')
+    rect(x, horizon, 1, 2, '#918dd9')
+    rect(x, h * (0.83 + Math.sin(x / 18) * 0.04), 1, h, '#2f316f')
+    rect(x, h * (0.91 + Math.cos(x / 30) * 0.05), 1, h, '#1c1e51')
+  }
+  for (let x = 0; x < w; x += 7) tree(x, h * 0.76, 10 + rng() * h * 0.34, false)
+  for (const side of [-1, 1]) {
+    const edge = side === 1 ? w : 0
+    tree(edge - side * w * 0.07, h * 0.79, h * 0.49, true)
+    tree(edge - side * w * 0.17, h * 0.82, h * 0.4, true)
+  }
+  // A garland runs along the top of the screen.
+  const span = w / Math.max(2, Math.round(w / 56))
+  for (let x = 0; x < w; x++) {
+    const y = Math.round(4 + 8 * Math.sin((x * Math.PI) / span) ** 2)
+    rect(x, y, 1, 1, '#776bc2')
+    if (x % 8 === 4) {
+      rect(x, y, 1, 3, '#0e122e')
+      rect(x - 1, y + 2, 3, 3, ['#ff535c', '#fee159', '#30ffbe', '#8cafff'][Math.floor(x / 8) % 4])
+      rect(x, y + 2, 1, 2, '#fffadb')
+    }
+  }
+}
+
+// Render a low resolution image behind the glass. Each texel is one LED.
+export function display() {
+  const scene = new T.Scene()
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 20)
+  camera.position.z = 8
+  const model = makeSanta()
+  const rng = random(414)
+  const flakes = Array.from({ length: 64 }, () => ({ x: rng(), y: rng(), speed: 0.04 + rng() * 0.1 }))
+  const positions = new T.BufferAttribute(new Float32Array(flakes.length * 3), 3)
+  const snow = new T.Points(
+    new T.BufferGeometry().setAttribute('position', positions),
+    new T.PointsMaterial({ color: 0xabcff4, size: 1, sizeAttenuation: false }),
+  )
+  snow.frustumCulled = false
+  scene.add(snow)
+  const light = new T.DirectionalLight(0xfff6e8, 2.5)
+  light.position.set(-3, 6, 7)
+  scene.add(model.head, light, new T.AmbientLight(0xd5cbff, 1.95))
+  const sky = document.createElement('canvas')
+  const texture = new T.CanvasTexture(sky)
+  texture.colorSpace = T.SRGBColorSpace
+  texture.magFilter = texture.minFilter = T.NearestFilter
+  scene.background = texture
+  const target = new T.WebGLRenderTarget(1, 1, {
+    magFilter: T.NearestFilter,
+    minFilter: T.NearestFilter,
+  })
+  let previous = 0
+  function resize(w, h) {
+    texture.dispose()
+    sky.width = Math.ceil(w / 2)
+    sky.height = Math.ceil(h / 2)
+    drawSky(sky)
+    texture.needsUpdate = true
+    target.setSize(sky.width, sky.height)
+    const size = Math.min(w * 0.72, h - 139)
+    const unit = size / 2.48
+    camera.left = -w / (2 * unit)
+    camera.right = -camera.left
+    camera.top = ((h - 139) / 2 + 8) / unit
+    camera.bottom = camera.top - h / unit
+    camera.updateProjectionMatrix()
+  }
+  function render(renderer, claw, t, result) {
+    const { head, eyes, brows, mouth, tongue } = model
+    const { yaw, pitch } = gaze(claw)
+    const follow = 1 - Math.exp(-12 * Math.max(0, t - previous))
+    previous = t
+    head.rotation.order = 'YXZ'
+    head.rotation.y += ((result ? 0 : yaw) - head.rotation.y) * follow
+    head.rotation.x += ((result ? 0 : pitch) - head.rotation.x) * follow
+    const happy = result === 'win',
+      sad = result === 'fail'
+    head.position.y = happy ? Math.sin(t * 14) * 0.048 : 0
+    for (const eye of eyes) eye.scale.y = t % 4 < 0.16 || happy ? 0.025 : 0.107
+    for (const brow of brows) brow.rotation.z = Math.sign(brow.position.x) * (sad ? 0.48 : -0.18)
+    mouth.scale.y = happy ? 0.16 : sad ? 0.033 : 0.108
+    tongue.visible = !sad
+    flakes.forEach(({ x, y, speed }, i) => {
+      const px = camera.left + (camera.right - camera.left) * x
+      const py = camera.top - (camera.top - camera.bottom) * ((y + t * speed) % 1)
+      positions.setXYZ(i, px, py, -2)
+    })
+    positions.needsUpdate = true
+    renderer.setRenderTarget(target)
+    renderer.render(scene, camera)
+  }
+  return { texture: target.texture, resize, render }
 }

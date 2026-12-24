@@ -15,15 +15,18 @@ const letters = {
   L: [96, 96, 96, 96, 96, 96, 96, 127, 127],
   W: [387, 387, 387, 387, 411, 447, 511, 495, 198],
 }
-function marquee({ rect, panel, sprite, spark }) {
-  panel(1, 7, 382, 68, ink, 5)
-  panel(4, 9, 376, 63, wine, 4)
-  panel(4, 9, 376, 59, red, 4)
-  panel(10, 12, 364, 52, '#ffaf40', 4)
-  panel(12, 14, 360, 48, ink, 3)
-  panel(14, 16, 356, 44, '#681338', 3)
-  panel(15, 17, 354, 40, '#a51e3c', 3)
-  for (let i = 0; i < 22; i++) {
+export function marquee(canvas) {
+  const { rect, panel, sprite, spark, ctx } = brush(canvas)
+  const w = canvas.width
+  ctx.clearRect(0, 0, w, 72)
+  panel(1, 7, w - 2, 68, ink, 5)
+  panel(4, 9, w - 8, 63, wine, 4)
+  panel(4, 9, w - 8, 59, red, 4)
+  panel(10, 12, w - 20, 52, '#ffaf40', 4)
+  panel(12, 14, w - 24, 48, ink, 3)
+  panel(14, 16, w - 28, 44, '#681338', 3)
+  panel(15, 17, w - 30, 40, '#a51e3c', 3)
+  for (let i = 0; 19 + i * 16 < w - 22; i++) {
     rect(19 + i * 16, 18, 8, 38, '#ac213d')
   }
   const points = []
@@ -40,7 +43,7 @@ function marquee({ rect, panel, sprite, spark }) {
     })
     x += width * 3 + 5
   }
-  const left = Math.round((384 - x + 5) / 2)
+  const left = Math.round((w - x + 5) / 2)
   for (const [dy, pad, c] of [
     [4, 2, ink],
     [0, 2, ink],
@@ -76,21 +79,21 @@ function marquee({ rect, panel, sprite, spark }) {
     '.kgkk.kkgk.',
     '.kk.....kk.',
   ]
-  for (const x of [33, 350]) {
+  for (const x of [left - 31, w - left + 31]) {
     sprite(x - 11, 27, star, { k: '#4c1331', y: '#ffdb2d', w: cream, g: gold }, 2)
     spark(x - 10, 24, cream)
     spark(x + 10, 51, cream)
   }
-  for (let i = 0; i <= 20; i++) {
+  for (let i = 0; 22 + i * 17 < w - 15; i++) {
     const x = 22 + i * 17
     panel(x - 3, 62, 7, 7, wine)
     panel(x - 2, 62, 5, 5, gold, 1)
     rect(x - 1, 62, 3, 4, cream)
   }
   // Snow cap
-  panel(3, 2, 378, 12, ink, 4)
-  panel(6, 3, 372, 10, '#87bcea', 3)
-  panel(7, 3, 370, 7, '#fffaff', 2)
+  panel(3, 2, w - 6, 12, ink, 4)
+  panel(6, 3, w - 12, 10, '#87bcea', 3)
+  panel(7, 3, w - 14, 7, '#fffaff', 2)
   for (const [x, w, h] of [
     [7, 17, 9],
     [21, 17, 6],
@@ -106,50 +109,32 @@ function marquee({ rect, panel, sprite, spark }) {
     [350, 9, 10],
     [358, 17, 6],
   ]) {
-    panel(x, 7, w, h + 1, '#86b6e4')
-    panel(x, 5, w, h, '#fffbff')
+    panel(x < 192 ? x : x + canvas.width - 384, 7, w, h + 1, '#86b6e4')
+    panel(x < 192 ? x : x + canvas.width - 384, 5, w, h, '#fffbff')
   }
 }
 
 export function cabinet(canvas) {
   const b = brush(canvas),
     { rect, panel, disk, sprite } = b
-  for (const offset of [0, 1]) {
-    const bar = (x, y, w, h, c) => rect(offset ? 384 - x - w : x, y, w, h, c)
-    bar(5, 60, 20, 286, ink)
-    bar(8, 70, 14, 268, wine)
-    bar(8, 73, 11, 262, red)
-    bar(9, 76, 3, 256, blush)
-    bar(21, 77, 2, 255, '#fe945b')
-    bar(11, 87, 8, 230, wine)
-    for (let y = 89; y < 315; y += 15) {
-      bar(12, y, 6, 12, ink)
-      bar(13, y, 4, 10, '#ffb347')
-      bar(14, y, 2, 9, '#fff9c3')
-    }
-    bar(4, 73, 20, 5, '#561535')
-    bar(3, 78, 21, 4, ink)
-    bar(5, 78, 17, 2, '#ffad4b')
-    bar(4, 323, 20, 8, ink)
-    bar(5, 325, 17, 3, '#ffab45')
-    bar(4, 401, 28, 12, ink)
-    bar(6, 403, 24, 7, '#37203b')
-  }
-  marquee(b)
+  const w = canvas.width
+  b.ctx.setTransform(1, 0, 0, 1, 0, -331)
+  b.ctx.clearRect(0, 331, w, 82)
   // Enamel control deck
-  panel(0, 333, 384, 74, ink, 5)
-  panel(3, 336, 378, 68, wine, 4)
-  panel(3, 336, 378, 60, red, 4)
-  rect(5, 339, 374, 4, blush)
-  rect(6, 337, 372, 2, '#ffb783')
-  rect(5, 394, 374, 2, '#ff5552')
-  rect(6, 400, 372, 2, '#501133')
-  for (const x of [11, 370])
+  panel(0, 333, w, 74, ink, 5)
+  panel(3, 336, w - 6, 68, wine, 4)
+  panel(3, 336, w - 6, 60, red, 4)
+  rect(5, 339, w - 10, 4, blush)
+  rect(6, 337, w - 12, 2, '#ffb783')
+  rect(5, 394, w - 10, 2, '#ff5552')
+  rect(6, 400, w - 12, 2, '#501133')
+  for (const x of [11, w - 14])
     for (const y of [349, 385]) {
       panel(x - 2, y - 2, 6, 6, wine, 1)
       rect(x - 1, y - 2, 4, 3, '#ff8571')
       rect(x, y, 3, 1, wine)
     }
+  b.ctx.translate(Math.round((w - 384) * 0.21), 0)
   // Collection door
   panel(22, 348, 75, 42, '#ff7960', 4)
   panel(22, 346, 75, 42, ink, 4)
@@ -159,6 +144,7 @@ export function cabinet(canvas) {
   rect(29, 354, 61, 2, '#382242')
   for (let i = 0; i < 3; i++)
     sprite(41 + i * 14, 361, ['y...y', 'yy.yy', '.yyy.', '..y..'], { y: gold }, 2)
+  b.ctx.setTransform(1, 0, 0, 1, Math.round((w - 384) / 2), -331)
   // Speakers
   for (const x of [109, 114, 119, 333, 338, 343, 348, 353])
     for (let y = 355; y < 383; y += 5) {
@@ -182,7 +168,9 @@ export function cabinet(canvas) {
 
 export function stick(canvas, direction) {
   const { ctx, disk, rect } = brush(canvas)
-  ctx.clearRect(0, 0, 384, 414)
+  ctx.resetTransform()
+  ctx.clearRect(0, 0, canvas.width, 82)
+  ctx.translate(Math.round((canvas.width - 384) / 2), -331)
   const x = 157 + (direction === 'right' ? 12 : 0),
     y = 351 - (direction === 'back' ? 9 : 0)
   for (let j = 375; j > y; j--) {

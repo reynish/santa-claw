@@ -6,6 +6,8 @@ Hold the joystick or space bar to move back. Release when the yellow ring reache
 
 The hopper holds 45 prizes. Bring the sparkling gold star gift back to the chute for five points and a bonus fireworks show. Other prizes earn one point each. The machine restocks after each catch.
 
+The cabinet fills the browser window. Santa turns toward the claw on the LED back wall and faces you to announce the result.
+
 ## Run locally
 
 Use Node.js 22.12 or later and a WebGL 2 browser. Run `npm ci` and `npm run dev`. Audio starts with player input. Santa uses the browser's speech synthesis when available.

@@ -8,37 +8,38 @@
     <link rel="icon" href="./gift.svg" />
   </head>
   <body>
-    <canvas id="sky" aria-hidden="true"></canvas>
-    <canvas id="snow" aria-hidden="true"></canvas>
-    <header>
-      <div id="score"><img src="./gift.svg" alt="" />Score <b id="count">00</b></div>
-      <nav>
-        <button id="sound" aria-label="Mute sound" aria-pressed="true">
-          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            <path d="M1 7h4V5h2V3h3v14H7v-2H5v-2H1z" />
-            <path id="on" d="M12 6h2v2h1v4h-1v2h-2zM15 3h2v2h2v10h-2v2h-2v-3h2V6h-2z" />
-            <path id="off" d="M12 7h2v2h2V7h2v2h-2v2h2v2h-2v-2h-2v2h-2v-2h2V9h-2z" />
-          </svg>
-        </button>
-        <button id="help" aria-label="How to play">?</button>
-      </nav>
-    </header>
     <main aria-label="Santa Claw">
-      <canvas id="inside" width="336" height="264"></canvas>
-      <canvas id="led" width="336" height="264"></canvas>
-      <canvas id="game" width="336" height="264"></canvas>
-      <canvas id="guide-ring" width="336" height="264"></canvas>
-      <canvas id="frame" width="384" height="414"></canvas>
-      <canvas id="stick" width="384" height="414"></canvas>
-      <canvas id="effects" width="384" height="414" aria-hidden="true"></canvas>
-      <div id="result" role="status" hidden></div>
-      <button id="play" aria-label="Hold to move back">
-        <span class="readout"
-          ><span id="arrow">↑</span
-          ><span><small id="verb">HOLD TO MOVE</small><strong id="direction">BACK</strong></span></span
-        >
-        <span id="touch" aria-hidden="true"></span>
-      </button>
+      <div id="marquee"><canvas id="logo" width="384" height="72"></canvas></div>
+      <header>
+        <div id="score"><img src="./gift.svg" alt="" />Score <b id="count">00</b></div>
+        <nav>
+          <button id="sound" aria-label="Mute sound" aria-pressed="true">
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path d="M1 7h4V5h2V3h3v14H7v-2H5v-2H1z" />
+              <path id="on" d="M12 6h2v2h1v4h-1v2h-2zM15 3h2v2h2v10h-2v2h-2v-3h2V6h-2z" />
+              <path id="off" d="M12 7h2v2h2V7h2v2h-2v2h2v2h-2v-2h-2v2h-2v-2h2V9h-2z" />
+            </svg>
+          </button>
+          <button id="help" aria-label="How to play">?</button>
+        </nav>
+      </header>
+      <div id="window">
+        <canvas id="game"></canvas>
+        <canvas id="guide-ring"></canvas>
+        <canvas id="effects" aria-hidden="true"></canvas>
+        <div id="result" role="status" hidden></div>
+      </div>
+      <div id="deck">
+        <canvas id="frame" width="384" height="82"></canvas>
+        <canvas id="stick" width="384" height="82"></canvas>
+        <button id="play" aria-label="Hold to move back">
+          <span class="readout"
+            ><span id="arrow">↑</span
+            ><span><small id="verb">HOLD TO MOVE</small><strong id="direction">BACK</strong></span></span
+          >
+          <span id="touch" aria-hidden="true"></span>
+        </button>
+      </div>
     </main>
     <dialog aria-labelledby="guide">
       <h1 id="guide">How to play</h1>

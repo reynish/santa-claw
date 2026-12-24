@@ -26,18 +26,14 @@ function burst(b, x, y, time, color) {
   }
 }
 
-export function effects(canvas) {
+export function effects(canvas, reduce = matchMedia('(prefers-reduced-motion: reduce)')) {
   const b = brush(canvas)
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   return (t, bonus, game, result, points) => {
-    b.ctx.clearRect(0, 0, 384, 414)
+    const { width: w, height: h } = canvas
+    b.ctx.clearRect(0, 0, w, h)
     const win = result === 'win'
-    const tick = reduce.matches ? 0 : Math.floor(t * (win ? 9 : 6))
-    for (let i = 0; i < 16; i++) {
-      const shade = colors[(tick * 2 + i) % colors.length]
-      if (win || (i + tick) % 6 === 0) for (const x of [13, 367]) b.rect(x, 89 + i * 15, 4, 10, shade)
-    }
-    if (!result && bonus && bonus.y < 311) {
+    const tick = reduce.matches ? 0 : Math.floor(t * 6)
+    if (!result && bonus && bonus.y < h - 16) {
       const { x, y } = bonus
       for (let i = 0; i < 4; i++) {
         const angle = i * 1.57 + 0.6
@@ -63,20 +59,20 @@ export function effects(canvas) {
     }
     if (!win || reduce.matches) return
     const age = game.elapsed
-    burst(b, 80, 147, age, '#ff638e')
-    burst(b, 293, 160, age - 0.25, '#5efde4')
+    burst(b, w * 0.24, h * 0.28, age, '#ff638e')
+    burst(b, w * 0.76, h * 0.33, age - 0.25, '#5efde4')
     if (points === 5) {
-      burst(b, 105, 132, age - 0.8, '#ffdc46')
-      burst(b, 315, 126, age - 1, '#ffdc46')
+      burst(b, w * 0.31, h * 0.21, age - 0.8, '#ffdc46')
+      burst(b, w * 0.83, h * 0.22, age - 1, '#ffdc46')
     }
     for (const p of streamers) {
       const s = age - p.delay
       if (s < 0) continue
-      const x = p.speed * s
-      const y = 351 - p.rise * s + 310 * s * s
-      if (y > 350) continue
-      const w = Math.round(2 * Math.cos(16 * s))
-      b.rect(p.fromLeft ? x : 384 - x, y, w, 4, p.color)
+      const x = (p.speed * s * w) / 384
+      const y = h * (1 + (-p.rise * s + 310 * s * s) / 330)
+      if (y > h) continue
+      const stripWidth = Math.round(2 * Math.cos(16 * s))
+      b.rect(p.fromLeft ? x : w - x, y, stripWidth, 4, p.color)
     }
   }
 }
