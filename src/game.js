@@ -12,8 +12,8 @@ import {
 
 const STEP = 1 / 60
 const HOME_X = -3.95,
-  HOME_Z = 1.95,
-  TOP = 4.65
+  HOME_Z = 1.95
+export const TOP = 4.65
 const SPEED = 2.6
 export const FLOOR = -1
 export const REFILL_BELOW = 0.85

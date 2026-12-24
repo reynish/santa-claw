@@ -1,8 +1,30 @@
-import { FLOOR } from './game.js'
+import { FLOOR, TOP } from './game.js'
 import * as T from 'three'
 import { display } from './display.js'
 import { toon } from './materials.js'
 import { makeClaw, makePrize } from './models.js'
+
+// Fit the rear of the overhead tracks and the front lip of the hopper.
+// A taller cabinet adds space above the toys without stretching the claw.
+export function frameCabinet(camera, w, h) {
+  const extra = (h - 276) / 24
+  const railY = 7.5 + extra
+  const center = (railY + FLOOR) / 2
+  const distance = 23 + extra * 1.6
+  const angle = 0.5
+  camera.position.set(0, center + distance * Math.sin(angle), distance * Math.cos(angle))
+  camera.lookAt(0, center, 0)
+  camera.updateMatrixWorld()
+  const top = new T.Vector3(0, railY + 0.32, -2.6).applyMatrix4(camera.matrixWorldInverse)
+  const bottom = new T.Vector3(0, FLOOR - 0.12, 3.1).applyMatrix4(camera.matrixWorldInverse)
+  const above = -top.y / top.z
+  const below = bottom.y / bottom.z
+  camera.near = 4
+  camera.far = distance + center + 6
+  camera.fov = T.MathUtils.radToDeg(2 * Math.atan((above + below) / 2))
+  camera.setViewOffset(w, h, 0, h * (0.5 - above / (above + below)), w, h)
+  return { railY, headY: railY - 1.4 }
+}
 
 export function scene(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: false })
@@ -11,14 +33,8 @@ export function scene(canvas) {
   let w = 336,
     h = 264,
     extension = 0
-  const scale = 30.5
   const world = new T.Scene()
-  const camera = new T.OrthographicCamera(-5, 5, 4, -4, 0.1, 35)
-  // Separate rows in the camera view even when the next stack is taller.
-  const angle = 0.9
-  const sin = Math.sin(angle),
-    cos = Math.cos(angle)
-  const railHeight = 10
+  const camera = new T.PerspectiveCamera()
   function resize(width, height) {
     w = width
     h = height
@@ -26,32 +42,37 @@ export function scene(canvas) {
     target.setSize(w, h)
     clawTarget.setSize(w, h)
     wall.resize(w, h)
-    extension = (h - 276) / (scale * cos)
-    camera.left = -w / (2 * scale)
-    camera.right = -camera.left
-    camera.bottom = FLOOR * cos - 3.15 * sin
-    camera.top = h / scale + camera.bottom
-    camera.position.set(0, 20 * sin, 20 * cos)
-    camera.lookAt(0, 0, 0)
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
-    rail.scale.x = w / scale
-    rail.position.y = (camera.top - 4 / scale) / cos
+    const layout = frameCabinet(camera, w, h)
+    extension = layout.headY - TOP
+    tracks.position.y = rail.position.y = layout.railY
+    quad.material.uniforms.clip.value.set(camera.near, camera.far)
   }
   const light = new T.DirectionalLight(0xfff1df, 2.65)
   light.position.set(-4, 9, 5)
   const ambient = new T.AmbientLight(0xa69eff, 1.85)
   world.add(light, ambient)
   const cube = new T.BoxGeometry()
-  function box(x, y, z, dx, dy, dz, color) {
+  function box(x, y, z, dx, dy, dz, color, parent = world) {
     const mesh = new T.Mesh(cube, toon(color))
     mesh.scale.set(dx, dy, dz)
     mesh.position.set(x, y, z)
-    world.add(mesh)
+    parent.add(mesh)
     return mesh
   }
+  // The crossbar rolls along two fixed tracks. Only the trolley moves
+  // across the bar, so depth and sideways motion stay distinct.
+  const tracks = new T.Group()
+  const rail = new T.Group()
+  world.add(tracks, rail)
+  box(0, 0, 0, 9.8, 0.1, 0.14, 0x9093b8, rail)
+  for (const side of [-1, 1]) {
+    const x = side * 4.85
+    box(x, 0, 0, 0.2, 0.16, 5, 0x939fc2, tracks)
+    for (const z of [-2.5, 2.5]) box(x, 0, z, 0.26, 0.23, 0.13, 0x53587d, tracks)
+    box(x, 0, 0, 0.32, 0.28, 0.45, 0xffb547, rail)
+    box(x, 0, 0.23, 0.16, 0.12, 0.04, 0xffefbe, rail)
+  }
   // Prize bed and raised chute rim
-  const rail = box(0, 0, 0, 1, 0.12, 0.15, 0x9093b8)
   for (const side of [-1, 1]) {
     box(5.12 * side, 0.19 + FLOOR / 2, 0, 0.15, 0.44 - FLOOR, 6, 0x474071)
     box(5.12 * side, 0.43, 0, 0.17, 0.08, 6, 0xffb547)
@@ -76,8 +97,11 @@ export function scene(canvas) {
   cable.layers.set(clawLayer)
   light.layers.enable(clawLayer)
   ambient.layers.enable(clawLayer)
-  const cart = box(0, 6.4, 0, 0.86, 0.28, 0.52, 0x7686ae)
-  cart.layers.set(clawLayer)
+  const cart = new T.Group()
+  world.add(cart)
+  box(0, 0.04, 0, 0.86, 0.32, 0.52, 0x7686ae, cart)
+  box(0, -0.14, 0, 0.66, 0.08, 0.46, 0x455078, cart)
+  box(0, 0.04, 0.27, 0.36, 0.1, 0.04, 0xffbc38, cart)
   const toys = new Map()
   const shadow = new T.CircleGeometry(0.5, 14).rotateX(-Math.PI / 2)
   const shade = new T.MeshBasicMaterial({ color: 0x29396b })
@@ -86,27 +110,37 @@ export function scene(canvas) {
   // Keep the aiming guide legible even when another prize hides the target.
   const guide = document.getElementById('guide-ring').getContext('2d')
   const projected = new T.Vector3()
+  function project(x, y, z) {
+    projected.set(x, y, z).project(camera)
+    projected.x = Math.round(((1 + projected.x) * w) / 2)
+    projected.y = Math.round(((1 - projected.y) * h) / 2)
+    return projected
+  }
   function aim(point, headY) {
     guide.clearRect(0, 0, w, h)
     if (!point) return
-    projected.copy(point).project(camera)
-    const px = Math.round(((1 + projected.x) * w) / 2)
-    const py = Math.round(((1 - projected.y) * h) / 2)
+    // A vertical drop projects at an angle away from the center of the glass.
+    const { x, y, z } = point
+    const { x: px, y: py } = project(x, y, z)
+    const tip = project(x, headY - 1.2, z)
+    const dx = tip.x - px
+    const dy = tip.y - py
     for (const [color, pad] of [
       ['#26143a', 1],
       [point.prize ? '#fff760' : '#ffffff', 0],
     ]) {
       guide.fillStyle = color
       function dot(x, y, size) {
-        guide.fillRect(px + x - pad, py + y - pad, size + pad * 2, size + pad * 2)
+        guide.fillRect(x - pad, y - pad, size + pad * 2, size + pad * 2)
       }
-      for (let i = -14; i > (point.y - headY + 1.2) * cos * scale; i -= 7) dot(0, i, 2)
+      for (let i = -14; i > dy; i -= 7) dot(px + Math.round((dx * i) / dy), py + i, 2)
       for (let i = 0; i < 120; i++) {
-        const a = (i * Math.PI) / 60
         if (i % 30 < 4) continue
-        dot(Math.round(Math.cos(a) * 14), Math.round(Math.sin(a) * 14 * sin), 2)
+        const a = (i * Math.PI) / 60
+        const edge = project(x + Math.cos(a) * 0.48, y, z + Math.sin(a) * 0.48)
+        dot(edge.x, edge.y, 2)
       }
-      dot(-1, -1, 2)
+      dot(px - 1, py - 1, 2)
     }
   }
 
@@ -125,6 +159,7 @@ export function scene(canvas) {
     new T.ShaderMaterial({
       uniforms: {
         led: { value: wall.texture },
+        clip: { value: new T.Vector2() },
         image: { value: target.texture },
         depthMap: { value: target.depthTexture },
         clawImage: { value: clawTarget.texture },
@@ -134,13 +169,17 @@ export function scene(canvas) {
       void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
       fragmentShader: `uniform sampler2D image,depthMap,clawImage,clawDepth,led;
     varying vec2 v;
+    uniform vec2 clip;
+    float distanceToCamera(float depth){
+      return clip.x*clip.y / mix(clip.y,clip.x,depth);
+    }
     // Draw a single pixel on the far side of each depth discontinuity.
     vec4 outlined(sampler2D img, sampler2D depths, float depth){
       vec2 pixel=1./vec2(textureSize(img,0));
       vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
       float nearD=min(min(texture2D(depths,v+dx).x,texture2D(depths,v-dx).x),
                       min(texture2D(depths,v+dy).x,texture2D(depths,v-dy).x));
-      if(depth-nearD>.005) return vec4(.002,.001,.009,1.);
+      if(distanceToCamera(depth)-distanceToCamera(nearD)>.22) return vec4(.002,.001,.009,1.);
       return texture2D(img,v);
     }
     void main(){
@@ -171,7 +210,7 @@ export function scene(canvas) {
     const c = game.claw
     const aiming = game.holding || game.phase === 'right' || game.phase === 'drop'
     const point = aiming ? game.aim() : null
-    const lift = extension * T.MathUtils.smoothstep(c.y, 3.32, 4.65) * 0.75
+    const lift = extension * T.MathUtils.smoothstep(c.y, 3.32, TOP)
     for (const [p, { model, spot }] of toys) {
       if (!game.prizes.includes(p)) {
         world.remove(model, spot)
@@ -200,11 +239,12 @@ export function scene(canvas) {
       spot.scale.setScalar(p.size)
       spot.visible = model.position.y < 1.6 && model.position.y > FLOOR
     }
-    // In portrait the longer cable pays out extra slack before the grab.
+    // Pay out the extra cable above the pile, leaving contact heights unchanged.
     const headY = c.y + lift
     claw.position.set(c.x, headY, c.z)
     claw.userData.setOpen(c.open)
-    cart.position.set(c.anchorX, (camera.top - railHeight / scale + c.anchorZ * sin) / cos, c.anchorZ)
+    rail.position.z = c.anchorZ
+    cart.position.set(c.anchorX, rail.position.y - 0.1, c.anchorZ)
     cable.position.set(c.x, headY + 0.56, c.z)
     dir.subVectors(cart.position, cable.position)
     cable.position.addScaledVector(dir, 0.5)
