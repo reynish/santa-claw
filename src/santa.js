@@ -13,7 +13,7 @@ const lines = {
     'Missed it by a whisker!',
     'Oh dear! Try again!',
     'Even the elves miss sometimes!',
-    'Who greased that claw?',
+    "Looks like it's coal for you!",
     'Ho ho! Give it another go!',
   ],
 }
