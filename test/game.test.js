@@ -13,7 +13,7 @@ function run(game, frames) {
   for (let i = 0; i < frames; i++) game.update(1 / 60)
 }
 
-test('a new machine drops its toys before accepting input and keeps the pile on replay', (t) => {
+test('a new machine drops its toys before accepting input', (t) => {
   t.mock.method(Math, 'random', random(12345))
   const events = []
   const game = new Game((event) => events.push(event))
@@ -28,9 +28,6 @@ test('a new machine drops its toys before accepting input and keeps the pile on 
   run(game, 135)
   assert.equal(game.phase, 'back')
   assert.equal(game.prizes.length, 71)
-  const first = game.prizes[0]
-  game.park()
-  assert.equal(game.prizes[0], first)
   game.press()
   assert.equal(game.holding, true)
 })
@@ -151,13 +148,25 @@ function attempt(t, back, right) {
   return { game, won }
 }
 
-test('the gold star gift stays out of the hopper after delivery', (t) => {
+test('a collected star stays out until replay drops a fresh pile with a new +5', (t) => {
   const { game, won } = attempt(t, 120, 91)
   assert.equal(won.length, 1)
   assert.equal(won[0].kind, 'star')
   assert.equal(won[0].points, 5)
   assert.equal(game.prizes.filter((p) => p.kind === 'star').length, 0)
   assert.ok(!game.prizes.includes(won[0]))
+
+  const previous = new Set(game.prizes)
+  game.reset()
+  assert.equal(game.phase, 'fill')
+  assert.equal(game.prizes.length, 0)
+  game.finishFill()
+  assert.equal(game.prizes.length, 71)
+  assert.ok(game.prizes.every((prize) => !previous.has(prize)))
+  const stars = game.prizes.filter((p) => p.kind === 'star')
+  assert.equal(stars.length, 1)
+  assert.notEqual(stars[0], won[0])
+  assert.equal(stars[0].points, 5)
 })
 
 test('the next row forward has its own prize, separate from the back-center gift', (t) => {

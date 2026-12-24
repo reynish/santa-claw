@@ -50,7 +50,8 @@ const game = new Game((event, prize) => {
     $('result').hidden = true
   }
 })
-if (matchMedia('(prefers-reduced-motion: reduce)').matches) game.finishFill()
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+if (reducedMotion.matches) game.finishFill()
 
 function updateClock() {
   const ended = round.tick(Date.now())
@@ -118,7 +119,8 @@ $('again').onclick = () => scores.close()
 scores.onclose = () => {
   if (round.state === 'finished') {
     round = new Round(book)
-    game.park()
+    game.reset()
+    if (reducedMotion.matches) game.finishFill()
     result = ''
     input = null
     $('window').classList.remove('celebrating')
