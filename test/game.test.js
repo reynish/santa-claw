@@ -38,23 +38,39 @@ test('an empty drop returns home and starts a new round', () => {
   assert.equal(game.phase, 'back')
 })
 
-test('the center ornament can be delivered and is replaced', (t) => {
+function attempt(t, back, right) {
   t.mock.method(Math, 'random', () => 0.5)
   const won = []
   const game = new Game((e, p) => {
     if (e === 'win') won.push(p)
   })
-  const start = game.prizes.length
-  game.press()
-  run(game, 62)
-  game.release()
-  game.press()
-  run(game, 91)
-  game.release()
-  run(game, 600)
-  assert.equal(won.length, 1)
-  assert.equal(won[0].kind, 'ball')
-  assert.ok(!game.prizes.includes(won[0]))
-  assert.equal(game.prizes.length, start)
+  for (const frames of [back, right]) {
+    game.press()
+    run(game, frames)
+    game.release()
+  }
+  run(game, 480)
   assert.equal(game.phase, 'back')
+  assert.equal(game.prizes.length, 45)
+  return { game, won }
+}
+
+test('the gold star gift can be delivered and is replaced', (t) => {
+  const { game, won } = attempt(t, 62, 91)
+  assert.equal(won.length, 1)
+  assert.equal(won[0].kind, 'star')
+  assert.equal(won[0].points, 5)
+  assert.equal(game.prizes.filter((p) => p.kind === 'star').length, 1)
+  assert.ok(!game.prizes.includes(won[0]))
+})
+
+test('releasing a fifth of a second past the star misses it', (t) => {
+  const { won } = attempt(t, 62, 103)
+  assert.equal(won.length, 0)
+})
+
+test('a regular front-row prize earns one point', (t) => {
+  const { won } = attempt(t, 0, 69)
+  assert.equal(won.length, 1)
+  assert.equal(won[0].points, 1)
 })

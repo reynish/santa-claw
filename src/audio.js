@@ -133,7 +133,7 @@ export class AudioEngine {
     this.motor = { osc, pulse, amp }
   }
 
-  play(event) {
+  play(event, points) {
     if (!this.context || !this.enabled || document.hidden) return
     const now = this.context.currentTime
     if (event !== 'click') this.stopMotor()
@@ -157,6 +157,14 @@ export class AudioEngine {
       case 'fail': {
         const win = event === 'win'
         const notes = win ? [72, 76, 79, 84, 88, 91] : [63, 60, 56, 55]
+        if (points === 5) {
+          // Answer the opening fanfare with bells on the extra fireworks.
+          for (const [i, note] of [84, 88, 91, 96, 91, 96].entries()) {
+            const time = now + 0.8 + i * 0.085
+            this.tone(time, note, 0.38, 0.11, 'sine')
+            this.tone(time, note - 24, 0.4, 0.1)
+          }
+        }
         // Leave room for the fanfare and Santa's voice.
         const gain = this.music.gain
         gain.cancelScheduledValues(now)

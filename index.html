@@ -11,7 +11,7 @@
     <canvas id="sky" aria-hidden="true"></canvas>
     <canvas id="snow" aria-hidden="true"></canvas>
     <header>
-      <div id="score"><img src="./gift.svg" alt="" />Prizes <b id="count">00</b></div>
+      <div id="score"><img src="./gift.svg" alt="" />Score <b id="count">00</b></div>
       <nav>
         <button id="sound" aria-label="Mute sound" aria-pressed="true">
           <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -30,6 +30,7 @@
       <canvas id="guide-ring" width="336" height="264"></canvas>
       <canvas id="frame" width="384" height="414"></canvas>
       <canvas id="stick" width="384" height="414"></canvas>
+      <canvas id="effects" width="384" height="414" aria-hidden="true"></canvas>
       <div id="result" role="status" hidden></div>
       <button id="play" aria-label="Hold to move back">
         <span class="readout"
@@ -46,7 +47,10 @@
         <li><b>Hold to move back.</b> Release when the yellow ring reaches your row.</li>
         <li><b>Hold again to move right.</b> Release over a prize to drop the claw.</li>
       </ol>
-      <p>Line up the center for a stronger grip. Every prize that lands in the chute scores a point.</p>
+      <p>
+        Aim for the center. Edge grabs can slip! The gold star gift scores <b>5 points</b>. All other
+        prizes score 1.
+      </p>
       <button id="close">Got it!</button>
     </dialog>
     <script type="module" src="/src/main.js"></script>

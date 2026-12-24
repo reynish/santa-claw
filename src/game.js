@@ -15,8 +15,13 @@ const HOME_X = -3.95,
   HOME_Z = 1.95,
   TOP = 4.65
 const SPEED = 2.6
-const REACH = 0.54 // as a fraction of toy size
-const kinds = ['gift', 'bear', 'ball', 'penguin', 'gift', 'ball']
+const REACH = 0.43 // as a fraction of toy size
+// The lower boxes support a second tier, leaving the front row and chute visible.
+const upperRows = [
+  ['gift', 'bear', 'gift', 'penguin', 'gift', 'bear', 'gift'],
+  ['gift', 'ball', 'gift', 'gift', 'gift', 'penguin'],
+  ['gift', 'ball', 'gift', 'bear', 'gift'],
+]
 const XZ = (body, x, z) => Math.hypot(body.position.x - x, body.position.z - z)
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 const random = (min, max) => min + Math.random() * (max - min)
@@ -96,6 +101,7 @@ export class Game {
     }
     this.prizes = []
     this.slots = []
+    const front = ['gift', 'bear', 'gift', 'penguin', 'gift', 'ball']
     for (let row = 0; row < 4; row++) {
       const count = row < 2 ? 7 : 6
       const left = row < 2 ? -4.21 : -2.15
@@ -103,10 +109,18 @@ export class Game {
         const x = left + ((4.23 - left) * col) / (count - 1)
         const z = row * 1.44 - 2.16
         this.slots.push({ x, z })
-        this.spawn(x, 0.75, z, kinds[(col + row * 2) % kinds.length])
+        const kind = row < 2 ? 'gift' : front[(col + row * 2) % front.length]
+        this.spawn(x, 0.75, z, kind)
       }
     }
-    for (let i = 0; i < 32; i++) world.step(STEP)
+    for (let i = 0; i < 20; i++) world.step(STEP)
+    upperRows.forEach((row, i) => {
+      const left = [-4.21, -4.21, -2.15][i]
+      row.forEach((kind, j) => this.spawn(left + j * 1.405, 2, i * 1.44 - 2.16, kind))
+    })
+    for (let i = 0; i < 24; i++) world.step(STEP)
+    this.spawn(0, 2.85, -0.72, 'star')
+    for (let i = 0; i < 24; i++) world.step(STEP)
     this.remaining = this.vx = this.vz = 0
     this.grip = this.target = null
     this.holding = false
@@ -114,7 +128,7 @@ export class Game {
   }
 
   spawn(x, y, z, kind) {
-    const size = random(1.14, 1.37)
+    const size = kind === 'star' ? 1.34 : random(1.14, 1.33)
     const body = new Body({
       mass: 1,
       material: this.toy,
@@ -124,13 +138,41 @@ export class Game {
     })
     body.quaternion.setFromEuler(0, random(-0.24, 0.24), 0)
     if (kind === 'ball') body.addShape(new Sphere(0.46 * size))
-    else if (kind === 'gift') body.addShape(new Box(new Vec3(0.46, 0.37, 0.46).scale(size)))
+    else if (kind === 'gift' || kind === 'star')
+      body.addShape(new Box(new Vec3(0.46, 0.37, 0.46).scale(size)))
     else {
       body.addShape(new Box(new Vec3(0.35, 0.275, 0.31).scale(size)), new Vec3(0, -0.26 * size, 0))
       body.addShape(new Sphere(0.355 * size), new Vec3(0, 0.18 * size, 0))
     }
     this.world.addBody(body)
-    this.prizes.push({ id: this.nextId++, kind, size, body })
+    this.prizes.push({ id: this.nextId++, kind, size, body, points: kind === 'star' ? 5 : 1 })
+  }
+
+  // Check the top of the pile first, including toys that could block the prongs.
+  surface(x, z) {
+    let height = 0
+    for (const { body, size } of this.prizes) {
+      if (XZ(body, x, z) < size * 0.54) height = Math.max(height, body.position.y)
+    }
+    return height
+  }
+
+  refill(prize) {
+    this.world.removeBody(prize.body)
+    this.prizes = this.prizes.filter((p) => p !== prize)
+    // Prefer low, open spots away from the chute so the replacement can settle.
+    let best = Infinity,
+      space
+    for (const slot of this.slots) {
+      const height = this.surface(slot.x, slot.z)
+      const clearance = Math.min(...this.prizes.map((p) => XZ(p.body, slot.x, slot.z)))
+      const cost = height - 0.4 * clearance
+      if (cost < best) {
+        best = cost
+        space = slot
+      }
+    }
+    this.spawn(space.x, 3.25, space.z, prize.kind)
   }
 
   transition(phase) {
@@ -195,7 +237,7 @@ export class Game {
     // A glancing grip exerts less force than the toy's weight and slips.
     const { body, size } = this.target
     const pivot = body.vectorToLocalFrame(new Vec3(0, 0.22, 0))
-    const force = clamp(18 + (0.43 * size - closest) * 110, 3, 80)
+    const force = clamp(18 + (0.325 * size - closest) * 140, 3, 80)
     body.wakeUp()
     this.grip = new PointToPointConstraint(this.head, new Vec3(0, -0.43, 0), body, pivot, force)
     this.world.addConstraint(this.grip)
@@ -218,11 +260,7 @@ export class Game {
         if (this.holding) c.anchorX = Math.min(4.2, c.anchorX + SPEED * STEP)
         break
       case 'drop': {
-        let stop = 1.1
-        for (const { body, size } of this.prizes) {
-          if (XZ(body, c.anchorX, c.anchorZ) < size * REACH)
-            stop = Math.max(stop, body.position.y + 0.65)
-        }
+        const stop = Math.max(1.1, this.surface(c.anchorX, c.anchorZ) + 0.65)
         c.y = Math.max(stop, c.y - 4.6 * STEP)
         if (c.y <= stop) {
           this.transition('grab')
@@ -282,13 +320,7 @@ export class Game {
         this.transition('result')
         this.onEvent('win', prize)
       }
-      if (prize.body.position.y < -2) {
-        this.world.removeBody(prize.body)
-        this.prizes = this.prizes.filter((p) => p !== prize)
-        const clearance = (slot) => Math.min(...this.prizes.map((p) => XZ(p.body, slot.x, slot.z)))
-        const space = this.slots.reduce((a, b) => (clearance(a) > clearance(b) ? a : b))
-        this.spawn(space.x, 3, space.z, kinds[Math.floor(Math.random() * kinds.length)])
-      }
+      if (prize.body.position.y < -2) this.refill(prize)
     }
   }
 

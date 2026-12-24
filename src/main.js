@@ -5,6 +5,7 @@ import { interior, santa } from './display.js'
 import { scene } from './scene.js'
 import { AudioEngine } from './audio.js'
 import { Game } from './game.js'
+import { effects } from './effects.js'
 
 const $ = (id) => document.getElementById(id)
 const play = $('play'),
@@ -24,15 +25,20 @@ if (!$('game').getContext('webgl2', { alpha: true, antialias: false })) {
   throw new Error('WebGL 2 unavailable')
 }
 const render = scene($('game'))
+const celebrate = effects($('effects'))
 const audio = new AudioEngine()
-let wins = 0,
+let score = 0,
+  points = 0,
+  bonus,
   result = '',
   input = null
-const game = new Game((event) => {
-  audio.play(event)
+const game = new Game((event, prize) => {
+  audio.play(event, prize?.points)
   if (event === 'win' || event === 'fail') {
     result = event
-    if (event === 'win') $('count').textContent = String(++wins).padStart(2, '0')
+    points = prize?.points ?? 0
+    score += points
+    $('count').textContent = String(score).padStart(2, '0')
     $('result').textContent =
       event === 'win' ? 'Ho ho ho, Merry Christmas!' : 'You must have been naughty this year'
     $('result').hidden = false
@@ -91,7 +97,6 @@ const labels = {
   lift: ['↑', 'LIFT'],
   return: ['←', 'HOME'],
   open: ['↓', 'OPEN'],
-  win: ['★', '+1'],
   fail: ['×', 'MISS'],
 }
 let previous = ''
@@ -102,7 +107,7 @@ function controls() {
   previous = key
   const active = ['back', 'right'].includes(state)
   play.setAttribute('aria-disabled', !active)
-  const [arrow, label] = labels[state]
+  const [arrow, label] = state === 'win' ? ['★', '+' + points] : labels[state]
   $('arrow').textContent = arrow
   $('verb').textContent = active
     ? game.holding
@@ -111,7 +116,9 @@ function controls() {
         : 'RELEASE TO DROP'
       : 'HOLD TO MOVE'
     : result
-      ? 'ROUND OVER'
+      ? points === 5
+        ? 'STAR BONUS'
+        : 'ROUND OVER'
       : 'CLAW IN MOTION'
   $('direction').textContent = label
   $('touch').textContent = active
@@ -134,8 +141,9 @@ function frame(now) {
       !game.holding &&
       game.elapsed > 1 &&
       game.prizes.every((p) => p.body.sleepState === 2)
-    if (!idle || !wasIdle) render(game)
+    if (!idle || !wasIdle) bonus = render(game)
     wasIdle = idle
+    celebrate(now / 1000, bonus, game, result, points)
     if (now - lastSnow > 65) {
       santa($('led'), now / 1000, result)
       snow($('snow'), now / 1000)

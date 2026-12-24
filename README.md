@@ -4,6 +4,8 @@
 
 Hold the joystick or space bar to move back. Release when the yellow ring reaches your row. Hold again to move right, then release to drop the claw. Aim for the center of a prize to keep it from slipping.
 
+The hopper holds 45 prizes. Bring the sparkling gold star gift back to the chute for five points and a bonus fireworks show. Other prizes earn one point each. The machine restocks after each catch.
+
 ## Run locally
 
 Use Node.js 22.12 or later and a WebGL 2 browser. Run `npm ci` and `npm run dev`. Audio starts with player input. Santa uses the browser's speech synthesis when available.

@@ -148,11 +148,27 @@ function penguin(p, variant) {
   p.oval(snow, 0.128, 0.488, 0, 0.19, 0.19, 0.19)
 }
 
-const builders = { bear, penguin, ball, gift }
+function starPlate(radius) {
+  return plate(
+    Array.from({ length: 10 }, (_, i) => {
+      const r = i % 2 ? radius * 0.46 : radius
+      return [Math.sin((i * Math.PI) / 5) * r, Math.cos((i * Math.PI) / 5) * r]
+    }),
+    0.054,
+  )
+}
+
+function star(p) {
+  gift(p, 4)
+  p.add(starPlate(0.31), ink, 0, -0.042, 0.46)
+  p.add(starPlate(0.25), 0xfff675, 0, -0.042, 0.48)
+}
+
+const builders = { bear, penguin, ball, gift, star }
 const toys = new Map()
 
 export function makePrize(kind, id, size) {
-  const variant = id % wrapping.length
+  const variant = (id + Math.floor(id / 7) * 3) % wrapping.length
   const key = kind + variant
   if (!toys.has(key)) {
     const p = new Parts()
@@ -175,11 +191,7 @@ function housing() {
   p.drum(gold, 0.53, 0.044, 0.237)
   p.drum(slate, 0.582, 0.065, 0.149)
   p.drum(steel, 0.637, 0.047, 0.126)
-  const star = Array.from({ length: 10 }, (_, i) => {
-    const r = i % 2 ? 0.061 : 0.134
-    return [Math.sin((i * Math.PI) / 5) * r, Math.cos((i * Math.PI) / 5) * r]
-  })
-  p.add(plate(star, 0.054), 0xffeb72, 0, 0.341, 0.343, -0.16)
+  p.add(starPlate(0.134), 0xffeb72, 0, 0.341, 0.343, -0.16)
   for (const side of sides) p.oval(gold, side * 0.233, 0.325, 0.246, 0.079, 0.079, 0.079)
   return new THREE.Mesh(p.geometry(), paint)
 }

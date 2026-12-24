@@ -45,12 +45,14 @@ export function scene(canvas) {
     dir = new T.Vector3()
   // Keep the aiming guide legible even when another prize hides the target.
   const guide = document.getElementById('guide-ring').getContext('2d')
-  function aim(c, visible) {
+  function aim(game) {
+    const c = game.claw
     guide.clearRect(0, 0, w, h)
-    if (!visible) return
+    if (game.phase !== 'right' && !game.holding) return
+    const level = Math.max(0.66, game.surface(c.anchorX, c.anchorZ))
     const px = Math.round(w / 2 + (c.anchorX * w) / 10.12)
     const py = Math.round(
-      h / 2 + (((3.1 - 0.66) * Math.cos(angle) + c.anchorZ * Math.sin(angle)) * w) / 10.12,
+      h / 2 + (((3.1 - level) * Math.cos(angle) + c.anchorZ * Math.sin(angle)) * w) / 10.12,
     )
     for (const [color, pad] of [
       ['#26143a', 1],
@@ -60,7 +62,7 @@ export function scene(canvas) {
       function dot(x, y, size) {
         guide.fillRect(px + x - pad, py + y - pad, size + pad * 2, size + pad * 2)
       }
-      for (let i = -84; i < -10; i += 7) dot(0, i, 2)
+      for (let i = -14; i > ((level - 3.45) * Math.cos(angle) * w) / 10.12; i -= 7) dot(0, i, 2)
       for (let i = 0; i < 120; i++) {
         const a = (i * Math.PI) / 60
         if (i % 30 < 4) continue
@@ -129,10 +131,13 @@ export function scene(canvas) {
     cable.position.addScaledVector(dir, 0.5)
     cable.scale.y = dir.length()
     cable.quaternion.setFromUnitVectors(up, dir.normalize())
-    aim(c, game.phase === 'right' || game.holding)
+    aim(game)
+    const bonus = game.prizes.find((p) => p.kind === 'star')
+    const point = toys.get(bonus).model.position.clone().project(camera)
     renderer.setRenderTarget(target)
     renderer.render(world, camera)
     renderer.setRenderTarget(null)
     renderer.render(post, camera)
+    return { x: 24 + ((1 + point.x) * w) / 2, y: 72 + ((1 - point.y) * h) / 2 }
   }
 }
