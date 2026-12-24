@@ -2,9 +2,11 @@
 
 [Play Santa Claw](https://reynish.github.io/santa-claw/)
 
-Hold the joystick or space bar to move back. Release when the yellow ring reaches your row. Hold again to move right, then release to drop the claw. Aim for the center of a prize to keep it from slipping.
+Your first hold starts the 60-second clock. Hold the joystick or space bar to move back. Release when the yellow ring reaches your row. Hold again to move right, then release to drop the claw. Aim for the center of a prize to keep it from slipping. The last drop counts if you release it before zero.
 
-The hopper holds 45 prizes. Bring the sparkling gold star gift back to the chute for five points and a bonus fireworks show. Other prizes earn one point each. The machine restocks after each catch.
+The hopper holds 71 toys. Bring the sparkling gold star gift back to the chute for five points. Other prizes earn one point each. The pile carries over between rounds until fewer than 85% remain, then the machine restocks in a batch.
+
+Tap the trophy for your best score and game history. Scores, toy counts, drop counts and start times are saved in this browser's local storage. Only completed games count toward your high score. Clearing site data removes the history.
 
 The cabinet fills the browser window. Santa turns toward the claw on the LED back wall and faces you to announce the result.
 
@@ -12,7 +14,7 @@ The cabinet fills the browser window. Santa turns toward the claw on the LED bac
 
 Use Node.js 22.12 or later and a WebGL 2 browser. Run `npm ci` and `npm run dev`. Audio starts with player input. Santa uses the browser's speech synthesis when available.
 
-`npm test` checks the controls, scoring events and automatic reset. `npm run build` outputs the static game in `dist/`. GitHub Actions tests and publishes pushes to `main`.
+`npm test` checks gameplay, the clock, score history and restocking. `npm run measure` simulates 100 aimed drops with timing errors to check difficulty. `npm run build` outputs the static game in `dist/`. GitHub Actions tests and publishes pushes to `main`.
 
 The original project brief follows.
 

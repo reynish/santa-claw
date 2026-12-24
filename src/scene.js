@@ -1,3 +1,4 @@
+import { FLOOR } from './game.js'
 import * as T from 'three'
 import { display } from './display.js'
 import { toon } from './materials.js'
@@ -23,10 +24,10 @@ export function scene(canvas) {
     renderer.setSize(w, h, false)
     target.setSize(w, h)
     wall.resize(w, h)
-    extension = (h - 246) / (scale * cos)
+    extension = (h - 276) / (scale * cos)
     camera.left = -w / (2 * scale)
     camera.right = -camera.left
-    camera.bottom = -1.05
+    camera.bottom = -1.05 + FLOOR * cos
     camera.top = h / scale + camera.bottom
     camera.position.set(0, 20 * sin, 20 * cos)
     camera.lookAt(0, 0, 0)
@@ -48,18 +49,18 @@ export function scene(canvas) {
   // Prize bed and raised chute rim
   const rail = box(0, 0, 0, 1, 0.12, 0.15, 0x9093b8)
   for (const side of [-1, 1]) {
-    box(5.12 * side, 0.19, 0, 0.15, 0.44, 6, 0x474071)
+    box(5.12 * side, 0.19 + FLOOR / 2, 0, 0.15, 0.44 - FLOOR, 6, 0x474071)
     box(5.12 * side, 0.43, 0, 0.17, 0.08, 6, 0xffb547)
     box(5.12 * side, 0.49, 0, 0.13, 0.06, 6, 0xffefbe)
   }
-  box(0, -0.1, -1.05, 10.2, 0.2, 3.9, 0x4585a9)
-  box(1.1, -0.1, 1.95, 8, 0.2, 2.1, 0x4585a9)
-  box(-3.95, -0.42, 1.95, 2.2, 0.2, 2.1, 0x13122a)
-  box(-3.95, 0.3, 0.9, 2.2, 0.65, 0.12, 0x252346)
-  box(-2.9, 0.3, 1.95, 0.12, 0.65, 2.1, 0x51446a)
+  box(0, FLOOR - 0.1, -1.05, 10.2, 0.2, 3.9, 0x4585a9)
+  box(1.1, FLOOR - 0.1, 1.95, 8, 0.2, 2.1, 0x4585a9)
+  box(-3.95, FLOOR - 0.42, 1.95, 2.2, 0.2, 2.1, 0x13122a)
+  box(-3.95, 0.3 + FLOOR / 2, 0.9, 2.2, 0.65 - FLOOR, 0.12, 0x252346)
+  box(-2.9, 0.3 + FLOOR / 2, 1.95, 0.12, 0.65 - FLOOR, 2.1, 0x51446a)
   box(-3.95, 0.65, 0.9, 2.22, 0.09, 0.18, 0xffb547)
   box(-2.9, 0.65, 1.95, 0.18, 0.09, 2.1, 0xffb547)
-  box(-3.95, 0.21, 2.98, 2.2, 0.42, 0.15, 0xb72b4a)
+  box(-3.95, 0.21 + FLOOR / 2, 2.98, 2.2, 0.42 - FLOOR, 0.15, 0xb72b4a)
   box(-3.95, 0.43, 2.98, 2.2, 0.08, 0.16, 0xffab3a)
   const claw = makeClaw()
   world.add(claw)
@@ -77,7 +78,7 @@ export function scene(canvas) {
     const c = game.claw
     guide.clearRect(0, 0, w, h)
     if (game.phase !== 'right' && !game.holding) return
-    const level = Math.max(0.66, game.surface(c.anchorX, c.anchorZ))
+    const level = Math.max(FLOOR + 0.66, game.surface(c.anchorX, c.anchorZ))
     const px = Math.round(w / 2 + c.anchorX * scale)
     const py = Math.round(h - (level * cos - c.anchorZ * sin - camera.bottom) * scale)
     for (const [color, pad] of [
@@ -162,9 +163,9 @@ export function scene(canvas) {
         model.position.y += lift * (released ? T.MathUtils.smoothstep(model.position.y, 1, 3.85) : 1)
       }
       model.quaternion.copy(p.body.quaternion)
-      spot.position.set(model.position.x, 0.01, model.position.z)
+      spot.position.set(model.position.x, FLOOR + 0.01, model.position.z)
       spot.scale.setScalar(p.size)
-      spot.visible = model.position.y < 1.6 && model.position.y > 0
+      spot.visible = model.position.y < 1.6 && model.position.y > FLOOR
     }
     // In portrait the longer cable pays out extra slack before the grab.
     const headY = c.y + lift
@@ -178,13 +179,13 @@ export function scene(canvas) {
     cable.quaternion.setFromUnitVectors(up, dir.normalize())
     aim(game, headY)
     const bonus = game.prizes.find((p) => p.kind === 'star')
-    const point = toys.get(bonus).model.position.clone().project(camera)
+    const point = toys.get(bonus)?.model.position.clone().project(camera)
     wall.render(renderer, c, t, result)
     renderer.setRenderTarget(target)
     renderer.render(world, camera)
     renderer.setRenderTarget(null)
     renderer.render(post, camera)
-    return { x: ((1 + point.x) * w) / 2, y: ((1 - point.y) * h) / 2 }
+    return point && { x: ((1 + point.x) * w) / 2, y: ((1 - point.y) * h) / 2 }
   }
   return { resize, render }
 }

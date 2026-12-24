@@ -1,14 +1,18 @@
 import './style.css'
+import './scores.css'
 import { cabinet, stick, marquee } from './cabinet.js'
 import { scene } from './scene.js'
 import { AudioEngine } from './audio.js'
 import { Game } from './game.js'
 import { effects } from './effects.js'
+import { Round, Scorebook, DURATION } from './round.js'
+import { showScores } from './scores.js'
 
 const $ = (id) => document.getElementById(id)
 const play = $('play'),
   sound = $('sound'),
-  dialog = document.querySelector('dialog')
+  dialog = $('help-dialog'),
+  scores = $('scores')
 if (!$('game').getContext('webgl2', { alpha: true, antialias: false })) {
   $('result').hidden = false
   $('result').textContent =
@@ -19,18 +23,21 @@ if (!$('game').getContext('webgl2', { alpha: true, antialias: false })) {
 const stage = scene($('game'))
 const celebrate = effects($('effects'))
 const audio = new AudioEngine()
-let score = 0,
+const book = new Scorebook()
+let round = new Round(book),
   points = 0,
   result = '',
-  input = null
+  input = null,
+  shown = DURATION
 const game = new Game((event, prize) => {
+  if (event === 'drop') round.drop()
   audio.play(event, prize?.points)
   if (event === 'win' || event === 'fail') {
     result = event
     $('window').classList.toggle('celebrating', event === 'win')
     points = prize?.points ?? 0
-    score += points
-    $('count').textContent = String(score).padStart(2, '0')
+    round.resolve(points)
+    $('count').textContent = String(round.entry.score).padStart(2, '0')
     $('result').textContent =
       event === 'win' ? 'Ho ho ho, Merry Christmas!' : 'You must have been naughty this year'
     $('result').hidden = false
@@ -40,14 +47,33 @@ const game = new Game((event, prize) => {
     $('result').hidden = true
   }
 })
+function updateClock() {
+  const ended = round.tick(Date.now())
+  if (round.seconds !== shown) {
+    shown = round.seconds
+    $('time').textContent = '0:' + String(shown).padStart(2, '0')
+    $('clock').classList.toggle('urgent', shown <= 10)
+    if (shown <= 5 && shown > 0) audio.play('tick')
+  }
+  if (!ended) return
+  input = null
+  if (game.phase !== 'result') game.park()
+  if (dialog.open) dialog.close()
+  audio.play(round.record ? 'record' : 'end')
+  showScores(book, round)
+}
 function press(key) {
-  if (input !== null || dialog.open || !['back', 'right'].includes(game.phase)) return
+  updateClock()
+  if (input !== null || dialog.open || scores.open || !['back', 'right'].includes(game.phase)) return
   input = key
   audio.unlock()
+  round.start(Date.now())
   game.press()
 }
 function release(key) {
-  if (key !== input) return
+  if (input === null || key !== input) return
+  updateClock()
+  if (round.state !== 'playing') return
   input = null
   game.release()
 }
@@ -60,7 +86,7 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   play.addEventListener(event, (e) => release(e.pointerId))
 }
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && !dialog.open && !e.target.closest('nav')) {
+  if (e.code === 'Space' && !dialog.open && !scores.open && !e.target.closest('nav')) {
     e.preventDefault()
     if (!e.repeat) press('space')
   }
@@ -77,7 +103,27 @@ sound.onclick = () => {
 }
 $('help').onclick = () => {
   release(input)
-  dialog.showModal()
+  if (!scores.open) dialog.showModal()
+}
+$('history').onclick = () => {
+  release(input)
+  showScores(book, round)
+}
+$('again').onclick = () => scores.close()
+scores.onclose = () => {
+  if (round.state === 'finished') {
+    round = new Round(book)
+    game.park()
+    result = ''
+    input = null
+    $('window').classList.remove('celebrating')
+    $('result').hidden = true
+    $('count').textContent = '00'
+    $('time').textContent = '1:00'
+    $('clock').classList.remove('urgent')
+    shown = DURATION
+  }
+  play.focus({ preventScroll: true })
 }
 $('close').onclick = () => dialog.close()
 dialog.onclose = () => play.focus({ preventScroll: true })
@@ -95,10 +141,10 @@ const labels = {
 let previous = ''
 function controls() {
   const state = result || game.phase
-  const key = state + game.holding
+  const key = state + game.holding + round.state
   if (previous === key) return
   previous = key
-  const active = ['back', 'right'].includes(state)
+  const active = ['back', 'right'].includes(state) && round.state !== 'finished'
   play.setAttribute('aria-disabled', !active)
   const [arrow, label] = state === 'win' ? ['★', '+' + points] : labels[state]
   $('arrow').textContent = arrow
@@ -111,14 +157,18 @@ function controls() {
     : result
       ? points === 5
         ? 'STAR BONUS'
-        : 'ROUND OVER'
+        : result === 'win'
+          ? 'TOY WON'
+          : 'TRY AGAIN'
       : 'CLAW IN MOTION'
   $('direction').textContent = label
   $('touch').textContent = active
     ? game.holding
       ? $('verb').textContent
       : arrow + ' HOLD TO MOVE ' + label
-    : label
+    : round.state === 'last'
+      ? 'LAST DROP'
+      : label
   play.setAttribute('aria-label', $('verb').textContent + ' ' + label)
   stick($('stick'), game.holding ? game.phase : null)
 }
@@ -130,7 +180,7 @@ function draw(now) {
 }
 function layout() {
   const { clientWidth: width, clientHeight: height } = $('window')
-  const unit = Math.min(width / 336, height / 246)
+  const unit = Math.min(width / 336, height / 276)
   if (!unit) return
   const w = 2 * Math.round(width / unit / 2)
   const h = 2 * Math.round(height / unit / 2)
@@ -156,8 +206,9 @@ new ResizeObserver(layout).observe($('window'))
 let last,
   lastDraw = -Infinity
 function frame(now) {
-  if (!dialog.open) {
+  if (round.state !== 'finished' || game.phase === 'result') {
     game.update(Math.max(0, now - last) / 1000)
+    updateClock()
     // The idle matrix only needs to update at the cadence of its snow and blinks.
     if (game.holding || game.phase !== 'back' || game.elapsed < 1 || now - lastDraw >= 60) {
       draw(now)

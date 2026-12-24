@@ -51,16 +51,16 @@ function attempt(t, back, right) {
   }
   run(game, 480)
   assert.equal(game.phase, 'back')
-  assert.equal(game.prizes.length, 45)
+  assert.equal(game.prizes.length, 71 - won.length)
   return { game, won }
 }
 
-test('the gold star gift can be delivered and is replaced', (t) => {
+test('the gold star gift stays out of the hopper after delivery', (t) => {
   const { game, won } = attempt(t, 62, 91)
   assert.equal(won.length, 1)
   assert.equal(won[0].kind, 'star')
   assert.equal(won[0].points, 5)
-  assert.equal(game.prizes.filter((p) => p.kind === 'star').length, 1)
+  assert.equal(game.prizes.filter((p) => p.kind === 'star').length, 0)
   assert.ok(!game.prizes.includes(won[0]))
 })
 
@@ -73,4 +73,20 @@ test('a regular front-row prize earns one point', (t) => {
   const { won } = attempt(t, 0, 69)
   assert.equal(won.length, 1)
   assert.equal(won[0].points, 1)
+})
+
+test('the deeper hopper restocks only below 85% and retains every prize type', (t) => {
+  t.mock.method(Math, 'random', () => 0.5)
+  const events = []
+  const game = new Game((e) => events.push(e))
+  const contents = game.prizes.map((p) => p.kind).sort()
+  assert.ok(game.prizes.some((p) => p.body.position.y < 0))
+  for (const prize of game.prizes.slice(-10)) game.removePrize(prize)
+  game.restock()
+  assert.equal(game.prizes.length, 61)
+  game.removePrize(game.prizes.at(-1))
+  game.restock()
+  assert.equal(game.prizes.length, 71)
+  assert.deepEqual(game.prizes.map((p) => p.kind).sort(), contents)
+  assert.deepEqual(events, ['refill'])
 })

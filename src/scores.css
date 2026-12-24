@@ -1,0 +1,243 @@
+.finale {
+  position: fixed;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 1;
+}
+#clock {
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  font-size: 16px;
+  padding-left: 0.65em;
+  border-left: 2px solid #584775;
+  color: #67ffdb;
+}
+#clock svg {
+  width: 1.1em;
+}
+#clock.urgent {
+  color: #ff8968;
+}
+#history img {
+  width: 70%;
+}
+#score {
+  padding-inline: 10px;
+  gap: 8px;
+}
+@media (max-width: 1060px), (max-height: 630px) {
+  #score {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  #score b,
+  #clock {
+    font-size: clamp(11px, 2.65dvh, 14px);
+  }
+  #score img {
+    width: 20px;
+  }
+  nav {
+    gap: 10px;
+  }
+}
+@media (max-width: 380px) {
+  header {
+    margin-inline: 3vw;
+  }
+  #clock,
+  #score b {
+    font-size: 12px;
+  }
+}
+@media (max-width: 330px) {
+  #clock svg {
+    display: none;
+  }
+  nav {
+    gap: 8px;
+  }
+}
+@media (min-aspect-ratio: 6/5) and (max-height: 550px) {
+  #score b,
+  #clock {
+    font-size: min(2.65dvh, 12px);
+  }
+  #score img {
+    width: 4dvh;
+  }
+}
+#scores {
+  text-align: center;
+  width: min(410px, 92vw);
+  padding: 22px;
+  color: #fff4db;
+}
+#scores h1 {
+  line-height: 1.4;
+  font-size: clamp(14px, 4.5vw, 20px);
+  margin: 10px auto 20px;
+}
+#badge img {
+  width: 60px;
+  filter: drop-shadow(0 4px #15082e);
+}
+#summary {
+  display: flex;
+  gap: 10px;
+}
+#summary section {
+  flex: 1;
+  font-size: clamp(9px, 2.4vw, 11px);
+  padding: 15px 2px;
+  background: #130e2c;
+  border: 2px solid #5a426d;
+  border-radius: 6px;
+}
+#summary b {
+  display: block;
+  color: #ffdc50;
+  font-size: 28px;
+  margin-top: 12px;
+}
+#latest b {
+  color: #67ffdb;
+}
+#scores p {
+  font-size: 17px;
+  margin: 14px 0;
+}
+#again {
+  display: block;
+  width: 100%;
+  padding: 14px 4px;
+  color: #fff7dc;
+  background: #d32145;
+  box-shadow:
+    inset 0 -4px #99113b,
+    0 3px #100e27;
+  border: 3px solid #ff926d;
+  border-radius: 6px;
+  font-size: 14px;
+}
+#again:hover {
+  background: #ed3648;
+}
+#scores summary {
+  cursor: pointer;
+  font-size: 11px;
+  margin: 22px auto 10px;
+  color: #70f6df;
+}
+#scores #storage {
+  font-size: 14px;
+  color: #cfc4f7;
+  margin-bottom: 0;
+}
+#games {
+  max-height: 27dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#games table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font:
+    600 15px/1.25 'Pixelify Sans',
+    monospace;
+}
+#games th {
+  position: sticky;
+  top: 0;
+  color: #ffdc50;
+  background: #22173f;
+}
+#games th,
+#games td {
+  padding: 6px 4px;
+}
+#games tr:nth-child(odd) td {
+  background: #342353;
+}
+#games :is(td, th):first-child {
+  text-align: left;
+}
+#scores.record {
+  border-color: #ffe973;
+  background: radial-gradient(ellipse at top, #6c2676, #271641 55%);
+  box-shadow:
+    0 0 0 5px #35112e,
+    inset 0 0 0 4px #ef673d,
+    0 0 55px #ffba433d;
+}
+.record #badge::before,
+.record #badge::after {
+  content: '✦';
+  display: inline-block;
+  color: #ffda4a;
+  font: 32px monospace;
+  margin-inline: 20px;
+  vertical-align: top;
+  text-shadow:
+    18px 28px #ff6e8e,
+    -18px 22px #67ffdb;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .record #badge img {
+    animation: trophy 0.8s ease-in-out infinite alternate;
+  }
+  .record #badge::before,
+  .record #badge::after {
+    animation: gleam 0.7s ease-in-out infinite alternate;
+  }
+  .record #badge::after {
+    animation-delay: -0.5s;
+  }
+  .record::backdrop {
+    background: #10092e8a;
+  }
+  #clock.urgent svg {
+    animation: gleam 0.5s infinite alternate;
+  }
+}
+@keyframes trophy {
+  to {
+    transform: translateY(-6px) scale(1.14);
+    filter: drop-shadow(0 0 12px #ffb231aa);
+  }
+}
+@keyframes gleam {
+  to {
+    transform: scale(0.7);
+    opacity: 0.45;
+  }
+}
+@media (max-height: 500px) {
+  #scores {
+    padding-block: 14px;
+  }
+  #scores h1 {
+    margin: 0 0 10px;
+  }
+  #badge img {
+    width: 30px;
+  }
+  #scores p {
+    margin: 8px 0;
+  }
+  #scores summary {
+    margin-top: 12px;
+  }
+  #summary section {
+    padding: 8px 2px;
+  }
+  #summary b {
+    font-size: 20px;
+    margin-top: 7px;
+  }
+  #again {
+    padding: 9px;
+  }
+}

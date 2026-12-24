@@ -136,8 +136,23 @@ export class AudioEngine {
   play(event, points) {
     if (!this.context || !this.enabled || document.hidden) return
     const now = this.context.currentTime
-    if (event !== 'click') this.stopMotor()
+    if (event !== 'click' && event !== 'tick') this.stopMotor()
     switch (event) {
+      case 'tick':
+        this.tone(now, 84, 0.1, 0.08, 'triangle')
+        break
+      case 'end':
+        this.tone(now, 72, 0.45, 0.14)
+        this.tone(now + 0.18, 60, 0.65, 0.16)
+        break
+      case 'record':
+        if (this.voice) window.speechSynthesis.cancel()
+        for (const [i, note] of [60, 64, 67, 72, 76, 79, 84, 88, 91].entries()) {
+          this.tone(now + i * 0.1, note, 0.26, 0.055, 'square')
+          this.tone(now + i * 0.1, note - 12, 0.35, 0.13)
+        }
+        for (const note of [60, 67, 76, 84]) this.tone(now + 1, note, 1.6, 0.15)
+        break
       case 'move':
         this.startMotor()
         this.tone(now, 59, 0.1, 0.07, 'square', 67)

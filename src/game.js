@@ -15,7 +15,9 @@ const HOME_X = -3.95,
   HOME_Z = 1.95,
   TOP = 4.65
 const SPEED = 2.6
-const REACH = 0.43 // as a fraction of toy size
+export const FLOOR = -1
+export const REFILL_BELOW = 0.85
+const REACH = 0.23 // as a fraction of toy size
 // The lower boxes support a second tier, leaving the front row and chute visible.
 const upperRows = [
   ['gift', 'bear', 'gift', 'penguin', 'gift', 'bear', 'gift'],
@@ -83,10 +85,10 @@ export class Game {
         }),
       )
     // Leave a cutout in the floor, with a low lip on the two inside edges.
-    wall(0, -0.5, -1.05, 10, 1, 3.9)
-    wall(1.05, -0.5, 1.95, 7.9, 1, 2.1)
-    wall(-3.95, 0.325, 0.9, 2.1, 0.65, 0.1)
-    wall(-2.9, 0.325, 1.95, 0.1, 0.65, 2.1)
+    wall(0, FLOOR - 0.5, -1.05, 10, 1, 3.9)
+    wall(1.05, FLOOR - 0.5, 1.95, 7.9, 1, 2.1)
+    wall(-3.95, (FLOOR + 0.65) / 2, 0.9, 2.1, 0.65 - FLOOR, 0.1)
+    wall(-2.9, (FLOOR + 0.65) / 2, 1.95, 0.1, 0.65 - FLOOR, 2.1)
     for (const sign of [-1, 1]) {
       wall(5.25 * sign, 2.5, 0, 0.5, 8, 7)
       wall(0, 2.5, 3.25 * sign, 10, 8, 0.5)
@@ -109,6 +111,7 @@ export class Game {
         const x = left + ((4.23 - left) * col) / (count - 1)
         const z = row * 1.44 - 2.16
         this.slots.push({ x, z })
+        this.spawn(x, FLOOR + 0.55, z, 'gift')
         const kind = row < 2 ? 'gift' : front[(col + row * 2) % front.length]
         this.spawn(x, 0.75, z, kind)
       }
@@ -121,6 +124,8 @@ export class Game {
     for (let i = 0; i < 24; i++) world.step(STEP)
     this.spawn(0, 2.85, -0.72, 'star')
     for (let i = 0; i < 24; i++) world.step(STEP)
+    this.capacity = this.prizes.length
+    this.removed = []
     this.remaining = this.vx = this.vz = 0
     this.grip = this.target = null
     this.holding = false
@@ -133,6 +138,8 @@ export class Game {
       mass: 1,
       material: this.toy,
       position: new Vec3(x, y, z),
+      sleepTimeLimit: 0.5,
+      sleepSpeedLimit: 0.18,
       angularDamping: 0.65,
       linearDamping: 0.25,
     })
@@ -150,29 +157,47 @@ export class Game {
 
   // Check the top of the pile first, including toys that could block the prongs.
   surface(x, z) {
-    let height = 0
+    let height = FLOOR
     for (const { body, size } of this.prizes) {
       if (XZ(body, x, z) < size * 0.54) height = Math.max(height, body.position.y)
     }
     return height
   }
 
-  refill(prize) {
+  removePrize(prize) {
     this.world.removeBody(prize.body)
     this.prizes = this.prizes.filter((p) => p !== prize)
-    // Prefer low, open spots away from the chute so the replacement can settle.
-    let best = Infinity,
-      space
-    for (const slot of this.slots) {
-      const height = this.surface(slot.x, slot.z)
-      const clearance = Math.min(...this.prizes.map((p) => XZ(p.body, slot.x, slot.z)))
-      const cost = height - 0.4 * clearance
-      if (cost < best) {
-        best = cost
-        space = slot
-      }
+    this.removed.push(prize.kind)
+  }
+
+  restock() {
+    if (this.prizes.length >= this.capacity * REFILL_BELOW) return
+    // Rank the spaces once so the batch falls into separate gaps.
+    const spaces = this.slots
+      .map(({ x, z }) => {
+        const top = this.prizes.reduce(
+          (height, p) => (XZ(p.body, x, z) < 1.2 ? Math.max(height, p.body.position.y) : height),
+          FLOOR,
+        )
+        return { x, z, top }
+      })
+      .sort((a, b) => a.top - b.top)
+    for (const space of spaces) {
+      if (!this.removed.length) break
+      this.spawn(space.x, Math.max(3.2, space.top + 1.5), space.z, this.removed.pop())
     }
-    this.spawn(space.x, 3.25, space.z, prize.kind)
+    this.onEvent('refill')
+  }
+
+  park() {
+    this.holding = false
+    if (this.grip) this.detach()
+    this.target = null
+    this.vx = this.vz = 0
+    Object.assign(this.claw, { x: HOME_X, y: TOP, z: HOME_Z, anchorX: HOME_X, anchorZ: HOME_Z, open: 1 })
+    this.head.position.set(HOME_X, TOP, HOME_Z)
+    this.head.velocity.setZero()
+    this.transition('back')
   }
 
   transition(phase) {
@@ -237,7 +262,7 @@ export class Game {
     // A glancing grip exerts less force than the toy's weight and slips.
     const { body, size } = this.target
     const pivot = body.vectorToLocalFrame(new Vec3(0, 0.22, 0))
-    const force = clamp(18 + (0.325 * size - closest) * 140, 3, 80)
+    const force = clamp(18 + (0.178 * size - closest) * 242, 3, 80)
     body.wakeUp()
     this.grip = new PointToPointConstraint(this.head, new Vec3(0, -0.43, 0), body, pivot, force)
     this.world.addConstraint(this.grip)
@@ -260,8 +285,8 @@ export class Game {
         if (this.holding) c.anchorX = Math.min(4.2, c.anchorX + SPEED * STEP)
         break
       case 'drop': {
-        const stop = Math.max(1.1, this.surface(c.anchorX, c.anchorZ) + 0.65)
-        c.y = Math.max(stop, c.y - 4.6 * STEP)
+        const stop = Math.max(FLOOR + 1.1, this.surface(c.anchorX, c.anchorZ) + 0.65)
+        c.y = Math.max(stop, c.y - 6.2 * STEP)
         if (c.y <= stop) {
           this.transition('grab')
           this.close()
@@ -274,14 +299,14 @@ export class Game {
         if (this.elapsed >= 0.5) this.transition('lift')
         break
       case 'lift':
-        c.y = Math.min(TOP, c.y + 3.8 * STEP)
+        c.y = Math.min(TOP, c.y + 5.4 * STEP)
         if (c.y === TOP) this.transition('return')
         break
       case 'return': {
         const dx = HOME_X - c.anchorX,
           dz = HOME_Z - c.anchorZ
         const distance = Math.hypot(dx, dz)
-        const travel = Math.min(4.5, distance * 6) * STEP
+        const travel = Math.min(6, distance * 9) * STEP
         if (distance > 0.01) {
           c.anchorX += (travel * dx) / distance
           c.anchorZ += (travel * dz) / distance
@@ -302,9 +327,10 @@ export class Game {
         break
       case 'result':
         c.open = 1
-        if (this.elapsed > 2.3) {
+        if (this.elapsed > 0.85) {
           this.target = null
           this.transition('back')
+          this.restock()
           this.onEvent('ready')
         }
         break
@@ -316,11 +342,17 @@ export class Game {
       this.target = null
     }
     for (const prize of this.prizes) {
-      if (prize.body.position.y < -0.25 && prize === this.target && this.phase === 'open') {
+      if (
+        prize.body.position.y < -0.25 &&
+        prize.body.position.x < -2.9 &&
+        prize.body.position.z > 0.9 &&
+        prize === this.target &&
+        this.phase === 'open'
+      ) {
         this.transition('result')
         this.onEvent('win', prize)
       }
-      if (prize.body.position.y < -2) this.refill(prize)
+      if (prize.body.position.y < FLOOR - 1) this.removePrize(prize)
     }
   }
 

@@ -5,7 +5,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "measure": "node scripts/measure.js"
   },
   "repository": {
     "type": "git",

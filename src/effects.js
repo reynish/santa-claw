@@ -26,6 +26,49 @@ function burst(b, x, y, time, color) {
   }
 }
 
+// A record gets a separate, screen-wide finale above the scoreboard.
+export function finale(dialog) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const layer = document.createElement('canvas')
+  layer.className = 'finale'
+  layer.setAttribute('aria-hidden', 'true')
+  dialog.append(layer)
+  const b = brush(layer)
+  const start = performance.now()
+  function draw(now) {
+    const t = (now - start) / 1000
+    if (!dialog.open || t > 5) {
+      layer.remove()
+      return
+    }
+    const scale = Math.max(1, Math.round(innerHeight / 400))
+    const w = Math.ceil(innerWidth / scale),
+      h = Math.ceil(innerHeight / scale)
+    if (layer.width !== w || layer.height !== h) {
+      layer.width = w
+      layer.height = h
+    }
+    b.ctx.clearRect(0, 0, w, h)
+    for (let i = 0; i < 12; i++) {
+      const x = (i % 2 === 0 ? 0.11 : 0.89) * w
+      burst(b, x, h * (0.14 + ((i * 7) % 11) * 0.055), t - i * 0.33, colors[i % colors.length])
+    }
+    for (const p of streamers) {
+      const s = (t - p.delay * 4) / 3
+      if (s < 0 || s > 1) continue
+      b.rect(
+        ((p.speed - 30) / 200) * w + Math.sin(10 * s) * 10,
+        s * h,
+        Math.round(2 * Math.cos(s * 23)),
+        3,
+        p.color,
+      )
+    }
+    requestAnimationFrame(draw)
+  }
+  requestAnimationFrame(draw)
+}
+
 export function effects(canvas, reduce = matchMedia('(prefers-reduced-motion: reduce)')) {
   const b = brush(canvas)
   return (t, bonus, game, result, points) => {

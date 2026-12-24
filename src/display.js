@@ -157,11 +157,11 @@ export function display() {
     drawSky(sky)
     texture.needsUpdate = true
     target.setSize(sky.width, sky.height)
-    const size = Math.min(w * 0.72, h - 139)
+    const size = Math.min(w * 0.72, h - 169)
     const unit = size / 2.48
     camera.left = -w / (2 * unit)
     camera.right = -camera.left
-    camera.top = ((h - 139) / 2 + 8) / unit
+    camera.top = ((h - 169) / 2 + 8) / unit
     camera.bottom = camera.top - h / unit
     camera.updateProjectionMatrix()
   }

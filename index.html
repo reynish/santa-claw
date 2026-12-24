@@ -11,8 +11,19 @@
     <main aria-label="Santa Claw">
       <div id="marquee"><canvas id="logo" width="384" height="72"></canvas></div>
       <header>
-        <div id="score"><img src="./gift.svg" alt="" />Score <b id="count">00</b></div>
+        <div id="score">
+          <img src="./gift.svg" alt="Score" /><b id="count">00</b>
+          <span id="clock" role="timer" aria-label="Time remaining">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M5 0h6v2H5zM3 3h10v2h2v9h-2v2H3v-2H1V5h2zm1 2v9h8V5z" />
+              <path d="M7 6h2v3h2v2H7z" /></svg
+            ><span id="time">1:00</span>
+          </span>
+        </div>
         <nav>
+          <button id="history" aria-label="High score and game history">
+            <img src="./cup.svg" alt="" />
+          </button>
           <button id="sound" aria-label="Mute sound" aria-pressed="true">
             <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path d="M1 7h4V5h2V3h3v14H7v-2H5v-2H1z" />
@@ -41,9 +52,9 @@
         </button>
       </div>
     </main>
-    <dialog aria-labelledby="guide">
+    <dialog id="help-dialog" aria-labelledby="guide">
       <h1 id="guide">How to play</h1>
-      <p>Use the red joystick or hold the space bar.</p>
+      <p>Your first hold starts a 60-second game. Use the red joystick or the space bar.</p>
       <ol>
         <li><b>Hold to move back.</b> Release when the yellow ring reaches your row.</li>
         <li><b>Hold again to move right.</b> Release over a prize to drop the claw.</li>
@@ -52,7 +63,36 @@
         Aim for the center. Edge grabs can slip! The gold star gift scores <b>5 points</b>. All other
         prizes score 1.
       </p>
+      <p>
+        Release before zero and your last drop still counts. The clock keeps running while you read this.
+      </p>
       <button id="close">Got it!</button>
+    </dialog>
+    <dialog id="scores" aria-labelledby="headline">
+      <div id="badge"><img src="./cup.svg" alt="" /></div>
+      <h1 id="headline">High score</h1>
+      <div id="summary">
+        <section id="latest">Your score<b id="final-score"></b></section>
+        <section>High score<b id="best"></b></section>
+      </div>
+      <p id="stats"></p>
+      <button id="again">Play again</button>
+      <details id="past">
+        <summary>Game history</summary>
+        <div id="games">
+          <table>
+            <thead>
+              <tr>
+                <th>Game</th>
+                <th>Toys</th>
+                <th>Score</th>
+              </tr>
+            </thead>
+            <tbody id="entries"></tbody>
+          </table>
+        </div>
+      </details>
+      <p id="storage"></p>
     </dialog>
     <script type="module" src="/src/main.js"></script>
   </body>
