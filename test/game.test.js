@@ -38,7 +38,7 @@ test('an empty drop returns home and starts a new round', () => {
   assert.equal(game.phase, 'back')
 })
 
-function attempt(t, back, right) {
+function drop(t, back, right) {
   t.mock.method(Math, 'random', () => 0.5)
   const won = []
   const game = new Game((e, p) => {
@@ -49,6 +49,11 @@ function attempt(t, back, right) {
     run(game, frames)
     game.release()
   }
+  return { game, won }
+}
+
+function attempt(t, back, right) {
+  const { game, won } = drop(t, back, right)
   run(game, 480)
   assert.equal(game.phase, 'back')
   assert.equal(game.prizes.length, 71 - won.length)
@@ -62,6 +67,22 @@ test('the gold star gift stays out of the hopper after delivery', (t) => {
   assert.equal(won[0].points, 5)
   assert.equal(game.prizes.filter((p) => p.kind === 'star').length, 0)
   assert.ok(!game.prizes.includes(won[0]))
+})
+
+test('a slightly late release still holds the star', (t) => {
+  const { won } = attempt(t, 62, 99)
+  assert.equal(won[0]?.kind, 'star')
+})
+
+test('a drop between four stacks closes at the pile without grabbing a toy', (t) => {
+  const { game, won } = drop(t, 78, 11)
+  for (let i = 0; i < 60 && game.phase === 'drop'; i++) game.step()
+  assert.equal(game.phase, 'grab')
+  assert.ok(game.claw.y > 1.8)
+  assert.equal(game.target, null)
+  run(game, 480)
+  assert.equal(game.phase, 'back')
+  assert.equal(won.length, 0)
 })
 
 test('releasing a fifth of a second past the star misses it', (t) => {

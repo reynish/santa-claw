@@ -17,7 +17,9 @@ const HOME_X = -3.95,
 const SPEED = 2.6
 export const FLOOR = -1
 export const REFILL_BELOW = 0.85
-const REACH = 0.23 // as a fraction of toy size
+const REACH = 0.36 // as a fraction of toy size
+const GRIP_HEIGHT = 0.65
+const CLAW_CLEARANCE = 0.55
 // The lower boxes support a second tier, leaving the front row and chute visible.
 const upperRows = [
   ['gift', 'bear', 'gift', 'penguin', 'gift', 'bear', 'gift'],
@@ -155,11 +157,14 @@ export class Game {
     this.prizes.push({ id: this.nextId++, kind, size, body, points: kind === 'star' ? 5 : 1 })
   }
 
-  // Check the top of the pile first, including toys that could block the prongs.
+  // Allow for the width of the claw. Even between four toys the open
+  // fingers meet the pile long before the hub can reach the floor.
   surface(x, z) {
     let height = FLOOR
     for (const { body, size } of this.prizes) {
-      if (XZ(body, x, z) < size * 0.54) height = Math.max(height, body.position.y)
+      if (XZ(body, x, z) < size * 0.46 + CLAW_CLEARANCE) {
+        height = Math.max(height, body.position.y)
+      }
     }
     return height
   }
@@ -245,13 +250,14 @@ export class Game {
 
   close() {
     const c = this.claw
+    // Judge aim at the yellow ring, even while the cable is swinging.
     let closest = Infinity
     for (const prize of this.prizes) {
-      const distance = XZ(prize.body, c.x, c.z)
+      const distance = XZ(prize.body, c.anchorX, c.anchorZ)
       if (
         distance < closest &&
         distance < prize.size * REACH &&
-        Math.abs(c.y - prize.body.position.y - 0.65) < 0.55
+        Math.abs(c.y - prize.body.position.y - GRIP_HEIGHT) < 0.35
       ) {
         this.target = prize
         closest = distance
@@ -261,10 +267,12 @@ export class Game {
     // Pin a point above the center of mass to allow dangling and tumbling.
     // A glancing grip exerts less force than the toy's weight and slips.
     const { body, size } = this.target
-    const pivot = body.vectorToLocalFrame(new Vec3(0, 0.22, 0))
-    const force = clamp(18 + (0.178 * size - closest) * 242, 3, 80)
+    const offset = 0.22
+    const pivot = body.vectorToLocalFrame(new Vec3(0, offset, 0))
+    const hook = new Vec3(0, offset - GRIP_HEIGHT, 0)
+    const force = clamp(18 + (0.29 * size - closest) * 180, 3, 80)
     body.wakeUp()
-    this.grip = new PointToPointConstraint(this.head, new Vec3(0, -0.43, 0), body, pivot, force)
+    this.grip = new PointToPointConstraint(this.head, hook, body, pivot, force)
     this.world.addConstraint(this.grip)
   }
 
@@ -285,7 +293,7 @@ export class Game {
         if (this.holding) c.anchorX = Math.min(4.2, c.anchorX + SPEED * STEP)
         break
       case 'drop': {
-        const stop = Math.max(FLOOR + 1.1, this.surface(c.anchorX, c.anchorZ) + 0.65)
+        const stop = Math.max(FLOOR + 1.1, this.surface(c.anchorX, c.anchorZ) + GRIP_HEIGHT)
         c.y = Math.max(stop, c.y - 6.2 * STEP)
         if (c.y <= stop) {
           this.transition('grab')

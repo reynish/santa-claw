@@ -23,6 +23,7 @@ export function scene(canvas) {
     h = height
     renderer.setSize(w, h, false)
     target.setSize(w, h)
+    clawTarget.setSize(w, h)
     wall.resize(w, h)
     extension = (h - 276) / (scale * cos)
     camera.left = -w / (2 * scale)
@@ -37,7 +38,8 @@ export function scene(canvas) {
   }
   const light = new T.DirectionalLight(0xfff1df, 2.65)
   light.position.set(-4, 9, 5)
-  world.add(light, new T.AmbientLight(0xa69eff, 1.85))
+  const ambient = new T.AmbientLight(0xa69eff, 1.85)
+  world.add(light, ambient)
   const cube = new T.BoxGeometry()
   function box(x, y, z, dx, dy, dz, color) {
     const mesh = new T.Mesh(cube, toon(color))
@@ -66,7 +68,14 @@ export function scene(canvas) {
   world.add(claw)
   const cable = new T.Mesh(new T.CylinderGeometry(0.077, 0.077, 1, 8), toon(0x9ba9c4))
   world.add(cable)
+  // Keep the claw and cable visible behind tall stacks, with the same lighting.
+  const clawLayer = 1
+  claw.traverse((part) => part.layers.set(clawLayer))
+  cable.layers.set(clawLayer)
+  light.layers.enable(clawLayer)
+  ambient.layers.enable(clawLayer)
   const cart = box(0, 6.4, 0, 0.86, 0.28, 0.52, 0x7686ae)
+  cart.layers.set(clawLayer)
   const toys = new Map()
   const shadow = new T.CircleGeometry(0.5, 14).rotateX(-Math.PI / 2)
   const shade = new T.MeshBasicMaterial({ color: 0x29396b })
@@ -99,12 +108,15 @@ export function scene(canvas) {
     }
   }
 
-  // Draw a single pixel on the far side of each depth discontinuity.
-  const target = new T.WebGLRenderTarget(w, h, {
-    depthTexture: new T.DepthTexture(w, h),
-    magFilter: T.NearestFilter,
-    minFilter: T.NearestFilter,
-  })
+  function layerTarget() {
+    return new T.WebGLRenderTarget(w, h, {
+      depthTexture: new T.DepthTexture(w, h),
+      magFilter: T.NearestFilter,
+      minFilter: T.NearestFilter,
+    })
+  }
+  const target = layerTarget()
+  const clawTarget = layerTarget()
   const post = new T.Scene()
   const quad = new T.Mesh(
     new T.PlaneGeometry(2, 2),
@@ -113,18 +125,32 @@ export function scene(canvas) {
         led: { value: wall.texture },
         image: { value: target.texture },
         depthMap: { value: target.depthTexture },
+        clawImage: { value: clawTarget.texture },
+        clawDepth: { value: clawTarget.depthTexture },
       },
       vertexShader: `varying vec2 v;
       void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-      fragmentShader: `uniform sampler2D image,depthMap,led;
+      fragmentShader: `uniform sampler2D image,depthMap,clawImage,clawDepth,led;
     varying vec2 v;
-    void main(){
-      vec2 pixel=1./vec2(textureSize(image,0));
+    // Draw a single pixel on the far side of each depth discontinuity.
+    vec4 outlined(sampler2D img, sampler2D depths, float depth){
+      vec2 pixel=1./vec2(textureSize(img,0));
       vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
-      float nearD=min(min(texture2D(depthMap,v+dx).x,texture2D(depthMap,v-dx).x),
-                      min(texture2D(depthMap,v+dy).x,texture2D(depthMap,v-dy).x));
-      vec4 color=texture2D(image,v);
-      if(texture2D(depthMap,v).x-nearD>.005) color=vec4(.002,.001,.009,1.);
+      float nearD=min(min(texture2D(depths,v+dx).x,texture2D(depths,v-dx).x),
+                      min(texture2D(depths,v+dy).x,texture2D(depths,v-dy).x));
+      if(depth-nearD>.005) return vec4(.002,.001,.009,1.);
+      return texture2D(img,v);
+    }
+    void main(){
+      float sceneZ=texture2D(depthMap,v).x;
+      float clawZ=texture2D(clawDepth,v).x;
+      vec4 color=outlined(image,depthMap,sceneZ);
+      vec4 clawColor=outlined(clawImage,clawDepth,clawZ);
+      if(clawColor.a>.5){
+        // Show the obstructed parts translucently so the pile still reads in front.
+        float opacity=clawZ>sceneZ && clawZ<1. ? .86 : 1.;
+        color=mix(color,clawColor,opacity);
+      }
       if(color.a<.5) {
         vec2 cell=mod(floor(gl_FragCoord.xy),2.);
         vec3 back=texture2D(led,v).rgb;
@@ -156,6 +182,8 @@ export function scene(canvas) {
         toys.set(p, { model, spot })
       }
       const { model, spot } = toys.get(p)
+      // Render the held prize with the claw so it hides the rear finger.
+      model.layers.set(p === game.target && game.grip ? clawLayer : 0)
       model.position.copy(p.body.position)
       // The held toy follows the extra cable travel, then falls into the chute.
       if (p === game.target) {
@@ -183,6 +211,10 @@ export function scene(canvas) {
     wall.render(renderer, c, t, result)
     renderer.setRenderTarget(target)
     renderer.render(world, camera)
+    camera.layers.set(clawLayer)
+    renderer.setRenderTarget(clawTarget)
+    renderer.render(world, camera)
+    camera.layers.set(0)
     renderer.setRenderTarget(null)
     renderer.render(post, camera)
     return point && { x: ((1 + point.x) * w) / 2, y: ((1 - point.y) * h) / 2 }

@@ -175,8 +175,7 @@ export function makePrize(kind, id, size) {
     builders[kind](p, variant)
     toys.set(key, p.geometry())
   }
-  const toy = new THREE.Group()
-  toy.add(new THREE.Mesh(toys.get(key), paint))
+  const toy = new THREE.Mesh(toys.get(key), paint)
   toy.scale.setScalar(size)
   return toy
 }
