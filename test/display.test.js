@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { frameCabinet } from '../src/scene.js'
 import { gaze } from '../src/display.js'
@@ -66,5 +67,33 @@ test('confetti renders across both sides of a resized playfield', () => {
     draw(10, null, { elapsed: 0.55 }, 'win', 5)
     assert.ok(streamers.some((x) => x < width / 4))
     assert.ok(streamers.some((x) => x > width * 0.75))
+  }
+})
+
+test('social share metadata references a valid 1200x630 PNG thumbnail and 180x180 touch icon', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+  for (const snippet of [
+    'name="description"',
+    'rel="canonical" href="https://reynish.github.io/santa-claw/"',
+    'rel="apple-touch-icon" href="./apple-touch-icon.png"',
+    'property="og:title" content="Santa Claw"',
+    'property="og:description"',
+    'property="og:url" content="https://reynish.github.io/santa-claw/"',
+    'property="og:image" content="https://reynish.github.io/santa-claw/thumbnail.png"',
+    'property="og:image:width" content="1200"',
+    'property="og:image:height" content="630"',
+    'name="twitter:card" content="summary_large_image"',
+    'name="twitter:image" content="https://reynish.github.io/santa-claw/thumbnail.png"',
+  ]) {
+    assert.ok(html.includes(snippet), `missing ${snippet}`)
+  }
+  for (const [file, width, height] of [
+    ['../public/thumbnail.png', 1200, 630],
+    ['../public/apple-touch-icon.png', 180, 180],
+  ]) {
+    const png = readFileSync(new URL(file, import.meta.url))
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+    assert.equal(png.readUInt32BE(16), width)
+    assert.equal(png.readUInt32BE(20), height)
   }
 })
